@@ -1,0 +1,94 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-serif: 'Cinzel', 'Playfair Display', Georgia, serif;
+  --color-gold: #d4af37;
+  --color-brass: #b59449;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+/* The page never scrolls, so lifted / spinning cards can't flash scrollbars and jolt the layout. */
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: #f5f5f5;
+  background-color: #0a1d15;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Velvet tabletop: full-screen cover with a soft dark edge vignette. */
+.tabletop {
+  background:
+    radial-gradient(ellipse at center, transparent 50%, rgba(0, 0, 0, 0.6) 100%),
+    url('/fundo.jpeg') center / cover no-repeat,
+    #0a1d15;
+}
+
+button {
+  cursor: pointer;
+}
+
+/* Owner colours with a subtle inner vignette. */
+.owner-blue {
+  background:
+    radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, 0.5) 100%),
+    linear-gradient(180deg, #0b2149 0%, #17428c 100%);
+}
+.owner-red {
+  background:
+    radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, 0.5) 100%),
+    linear-gradient(180deg, #3d0b14 0%, #7c1829 100%);
+}
+
+/* A border painted with a gradient (used by 5-star frames). Width comes from --bw. */
+.grad-border {
+  padding: var(--bw, 2px);
+  background: linear-gradient(135deg, #fde047 0%, #f5c518 35%, #ca8a04 65%, #fde047 100%);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+/* Brushed-gold grid line. */
+.brass-line {
+  background: linear-gradient(90deg, #7d6230, #b59449 18%, #e2c983 50%, #b59449 82%, #7d6230);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+.brass-line.vertical {
+  background: linear-gradient(180deg, #7d6230, #b59449 18%, #e2c983 50%, #b59449 82%, #7d6230);
+}
+
+/* Card illustration: soft fades on the bottom (behind the name label) and side edges. */
+.card-art-img {
+  -webkit-mask-image:
+    linear-gradient(to bottom, #000 0%, #000 78%, transparent 96%),
+    linear-gradient(to right, transparent 0%, #000 7%, #000 93%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, #000 0%, #000 78%, transparent 96%),
+    linear-gradient(to right, transparent 0%, #000 7%, #000 93%, transparent 100%);
+  mask-composite: intersect;
+}
+
+/* Big score digits. */
+.stat {
+  color: #f8fafc;
+  font-family: var(--font-serif);
+  font-variant-numeric: tabular-nums;
+  text-shadow:
+    0 0.04em 0.06em rgba(0, 0, 0, 0.9),
+    0 0 0.25em rgba(0, 0, 0, 0.6);
+}
