@@ -3,6 +3,7 @@
  * looping AudioBufferSourceNode (sample-accurate, unlike <audio loop>). Browsers only allow
  * audio after a user gesture, so playback begins on the first click / tap / key press.
  */
+import { AUDIO_EXT, sharedAudio } from './audioContext';
 import { load, save } from './storage';
 
 export interface Track {
@@ -41,7 +42,8 @@ const TRACK_KEY = 'musicTrack2';
 
 const VOLUME = 0.32;
 const DUCKED = 0.08;
-const trackUrl = (t: Track) => `${import.meta.env.BASE_URL}audio/music/${t.file}`;
+/** Same song as .m4a where the browser can't play .ogg (older iPhones). */
+const trackUrl = (t: Track) => `${import.meta.env.BASE_URL}audio/music/${t.file.replace(/\.ogg$/, `.${AUDIO_EXT}`)}`;
 
 let ctx: AudioContext | null = null;
 let gain: GainNode | null = null;
@@ -67,10 +69,8 @@ const currentTrack = () => TRACKS.find((t) => t.id === trackId) ?? TRACKS[0];
 
 function context(): AudioContext | null {
   if (ctx) return ctx;
-  const AC: typeof AudioContext | undefined =
-    window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!AC) return null;
-  ctx = new AC();
+  ctx = sharedAudio();
+  if (!ctx) return null;
   gain = ctx.createGain();
   gain.gain.value = 0;
   gain.connect(ctx.destination);

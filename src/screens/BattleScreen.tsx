@@ -5,6 +5,7 @@ import { Board } from '../components/Board';
 import { PARCHMENT_BUTTON } from '../components/buttonStyles';
 import { Card, FLIP_MS, type FlipCue } from '../components/Card';
 import { CoinToss } from '../components/CoinToss';
+import { useMedia } from '../components/RotateGate';
 import { chooseMove } from '../lib/ai';
 import { cardName, DECK_SIZE, dealHands, getCard } from '../lib/cards';
 import { emptyBoard, emptyCells, other, resolvePlacement, score } from '../lib/rules';
@@ -44,6 +45,10 @@ const CARD_H = 10 / 9;
     plus two hand rows take ~5.9 card widths down and ~3.2 across. */
 const SIZE_WIDE = 'min(16.5vw, calc((100dvh - 2rem) / 3.76), 20rem)';
 const SIZE_PORTRAIT = 'min(calc((100vw - 1rem) / 3.2), calc((100dvh - 4rem) / 5.9), 20rem)';
+/** Phone in landscape (short screen): the score and turn marker sit beside each hand, so the
+    height only has to fit the board (3.33 card widths + its corner ornaments); across it's ~6.8 card widths + the HUD. */
+const SHORT_QUERY = '(orientation: landscape) and (max-height: 540px)';
+const SIZE_SHORT = 'min(calc((100dvh - 1rem) / 3.6),calc((100vw - 4rem) / 6.8), 20rem)';
 
 function usePortrait() {
   const [portrait, setPortrait] = useState(() => window.matchMedia(PORTRAIT_QUERY).matches);
@@ -75,6 +80,7 @@ interface BattleProps {
 
 export function BattleScreen({ deck, onResult, onNewDuel }: BattleProps) {
   const portrait = usePortrait();
+  const short = useMedia(SHORT_QUERY) && !portrait;
   const [match, setMatch] = useState<Match>(() => newMatch(deck));
   const onResultRef = useRef(onResult);
   onResultRef.current = onResult;
@@ -453,9 +459,9 @@ export function BattleScreen({ deck, onResult, onNewDuel }: BattleProps) {
   return (
     <div
       className={`tabletop relative flex min-h-dvh items-center justify-center p-2 ${portrait ? 'pt-12' : ''}`}
-      style={{ '--c': portrait ? SIZE_PORTRAIT : SIZE_WIDE } as CSSProperties}
+      style={{ '--c': portrait ? SIZE_PORTRAIT : short ? SIZE_SHORT : SIZE_WIDE } as CSSProperties}
     >
-      <div data-hud className="absolute right-3 top-3 z-30 flex gap-1.5">
+      <div data-hud className={short ? 'absolute right-1 top-1 z-30 flex flex-col gap-0.5' : 'absolute right-3 top-3 z-30 flex gap-1.5'}>
         <IconButton
           label={musicOn ? 'Desligar música' : 'Ligar música'}
           pressed={musicOn}
@@ -477,7 +483,7 @@ export function BattleScreen({ deck, onResult, onNewDuel }: BattleProps) {
           className="flex items-center gap-1.5 rounded-md px-2 py-2 font-serif text-xs font-bold tracking-wide text-neutral-400 transition hover:bg-white/10 hover:text-white"
         >
           <SkipForward className="h-4 w-4" />
-          {trackName}
+          {!short && trackName}
         </button>
         <IconButton
           label={muted ? 'Ativar som' : 'Silenciar'}
@@ -495,12 +501,21 @@ export function BattleScreen({ deck, onResult, onNewDuel }: BattleProps) {
       </div>
 
       <LayoutGroup>
-        <div className={portrait ? 'flex flex-col items-center gap-[calc(var(--c)*0.12)]' : 'flex items-start gap-[calc(var(--c)*0.33)]'}>
+        <div
+          className={
+            portrait
+              ? 'flex flex-col items-center gap-[calc(var(--c)*0.12)]'
+              : short
+                ? 'flex items-center gap-[calc(var(--c)*0.25)]'
+                : 'flex items-start gap-[calc(var(--c)*0.33)]'
+          }
+        >
           {portrait && (
             <HandColumn row owner="red" cards={match.hands.red} active={!over && !toss && match.turn === 'red'} canAct={false} score={shown.red} revealed={dealt.red} previewUid={aiHover} />
           )}
           <HandColumn
             row={portrait}
+            side={short}
             owner="blue"
             cards={match.hands.blue}
             active={!over && !toss && match.turn === 'blue'}
@@ -513,7 +528,7 @@ export function BattleScreen({ deck, onResult, onNewDuel }: BattleProps) {
             onSelect={onSelect}
             onDragStart={onDragStart}
           />
-          <div className={`relative ${portrait ? '' : 'mt-[calc(var(--c)*0.2)]'}`}>
+          <div className={`relative ${portrait || short ? '' : 'mt-[calc(var(--c)*0.2)]'}`}>
             <Board
               cells={match.cells}
               flips={flips}
@@ -554,7 +569,7 @@ export function BattleScreen({ deck, onResult, onNewDuel }: BattleProps) {
             </AnimatePresence>
           </div>
           {!portrait && (
-            <HandColumn owner="red" cards={match.hands.red} active={!over && !toss && match.turn === 'red'} canAct={false} score={shown.red} revealed={dealt.red} previewUid={aiHover} />
+            <HandColumn side={short} owner="red" cards={match.hands.red} active={!over && !toss && match.turn === 'red'} canAct={false} score={shown.red} revealed={dealt.red} previewUid={aiHover} />
           )}
         </div>
       </LayoutGroup>
@@ -625,11 +640,18 @@ interface HandColumnProps {
   onDragStart?: (uid: string, e: ReactPointerEvent<HTMLElement>) => void;
   /** Portrait layout: a horizontal row above (opponent) or below (player) the board. */
   row?: boolean;
+  /** Short landscape (phones): the turn marker and score sit beside the column, on its outer side. */
+  side?: boolean;
 }
 
 /** Overlapping column: each card shows its top part (the stat cross), the last one in full.
     As a row, each card shows its left part instead. */
-function HandColumn({ owner, cards, active, canAct, score, revealed, selectedUid, cursorUid, previewUid, draggingUid, onSelect, onDragStart, row }: HandColumnProps) {
+function HandColumn({ owner, cards, active, canAct, score, revealed, selectedUid, cursorUid, previewUid, draggingUid, onSelect, onDragStart, row, side }: HandColumnProps) {
+  // Row / side layouts are a 2-column grid: the hand in one column, marker + score in the other
+  // (to the right, except the player's side column, which has them on its left, away from the board).
+  const grid = row || side;
+  const infoLeft = !!side && owner === 'blue';
+  const infoCol = infoLeft ? 'col-start-1' : 'col-start-2';
   const toBoard = owner === 'blue' ? 1 : -1;
   const [hovered, setHovered] = useState<string | null>(null);
   const isLit = (inst: CardInstance) =>
@@ -644,16 +666,24 @@ function HandColumn({ owner, cards, active, canAct, score, revealed, selectedUid
   return (
     <div
       className={
-        row
-          ? `grid grid-cols-[auto_auto] items-center gap-x-[calc(var(--c)*0.08)] ${owner === 'blue' ? 'order-last' : ''}`
+        grid
+          ? `grid grid-cols-[auto_auto] items-center gap-x-[calc(var(--c)*0.08)] ${row && owner === 'blue' ? 'order-last' : ''}`
           : 'flex w-[var(--c)] flex-col items-center'
       }
     >
-      <div data-turn-slot={owner} className={`flex h-[calc(var(--c)*0.2)] items-center ${row ? 'col-start-2 row-start-1 self-end justify-center' : ''}`}>
+      <div data-turn-slot={owner} className={`flex h-[calc(var(--c)*0.2)] items-center ${grid ? `${infoCol} row-start-1 self-end justify-center` : ''}`}>
+        {/* Turn marker: points down at the column; beside the hand (portrait row, phone
+            landscape) it points sideways at the cards instead. */}
         {active && (
           <motion.div
-            className="h-0 w-0 border-x-[calc(var(--c)*0.1)] border-t-[calc(var(--c)*0.13)] border-x-transparent border-t-[#d4af37] drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]"
-            animate={{ y: [0, -4, 0] }}
+            className={`h-0 w-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)] ${
+              !grid
+                ? 'border-x-[calc(var(--c)*0.1)] border-t-[calc(var(--c)*0.13)] border-x-transparent border-t-[#d4af37]'
+                : infoLeft
+                  ? 'border-y-[calc(var(--c)*0.1)] border-l-[calc(var(--c)*0.13)] border-y-transparent border-l-[#d4af37]'
+                  : 'border-y-[calc(var(--c)*0.1)] border-r-[calc(var(--c)*0.13)] border-y-transparent border-r-[#d4af37]'
+            }`}
+            animate={!grid ? { y: [0, -4, 0] } : { x: infoLeft ? [0, 4, 0] : [0, -4, 0] }}
             transition={{ duration: 0.9, repeat: Infinity }}
             aria-label="Vez"
           />
@@ -662,7 +692,13 @@ function HandColumn({ owner, cards, active, canAct, score, revealed, selectedUid
       {/* Five cards CARD_STEP (0.513) apart: the last ends at 4 x 0.513 + 10/9 = 3.163 card widths. */}
       {/* As a row: ROW_STEP (0.45) apart, 4 x 0.45 + 1 = 2.8 card widths across. */}
       <div
-        className={row ? 'relative col-start-1 row-span-2 row-start-1' : 'relative h-[calc(var(--c)*3.174)] w-full'}
+        className={
+          row
+            ? 'relative col-start-1 row-span-2 row-start-1'
+            : side
+              ? `relative ${infoLeft ? 'col-start-2' : 'col-start-1'} row-span-2 row-start-1 h-[calc(var(--c)*3.174)] w-[var(--c)]`
+              : 'relative h-[calc(var(--c)*3.174)] w-full'
+        }
         style={row ? { width: `calc(var(--c) * ${4 * ROW_STEP + 1})`, height: `calc(var(--c) * ${CARD_H})` } : undefined}
       >
         {cards.map((inst, i) => {
@@ -761,7 +797,7 @@ function HandColumn({ owner, cards, active, canAct, score, revealed, selectedUid
         animate={{ scale: 1 }}
         transition={{ type: 'spring', stiffness: 500, damping: 18 }}
         // Dark outline drawn behind the white fill (paint-order keeps the digits full width).
-        className={`${row ? 'col-start-2 row-start-2 self-start text-center' : 'mt-[calc(var(--c)*0.04)]'} text-[calc(var(--c)*0.306)] font-extrabold leading-none text-white stat [-webkit-text-stroke:calc(var(--c)*0.017)_#0a0f1a] [paint-order:stroke_fill]`}
+        className={`${grid ? `${infoCol} row-start-2 self-start text-center` : 'mt-[calc(var(--c)*0.04)]'} text-[calc(var(--c)*0.306)] font-extrabold leading-none text-white stat [-webkit-text-stroke:calc(var(--c)*0.017)_#0a0f1a] [paint-order:stroke_fill]`}
         aria-label={`${owner === 'blue' ? 'Tu' : 'Adversário'}: ${score}`}
       >
         {score}

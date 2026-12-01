@@ -318,6 +318,30 @@ function Corner({ stars, className }: { stars: Stars; className: string }) {
   );
 }
 
+/** Stat figure size (cqw) and distance of each figure's centre from the diamond centre. */
+const STAT_SIZE = 13.8;
+const STAT_DY = 9.8;
+const STAT_DX = 9.4;
+/** Cap height of the flat figures (1, 2, 4, 7, A) in em; taller figures are scaled down to it. */
+const STAT_CAP = 0.719;
+/**
+ * Measured Cinzel Bold ink per label, in em: [x, y] of the ink centre relative to the centre of
+ * the CSS line box (line-height 1), and ink height. Cinzel's 3, 5, 6, 9 rise or drop past the cap
+ * line, and every figure sits about 0.05 em high, so plain flex centring looks uneven.
+ */
+const STAT_INK: Record<string, [number, number, number]> = {
+  '1': [-0.001, -0.057, 0.719],
+  '2': [0.004, -0.057, 0.719],
+  '3': [-0.008, -0.026, 0.781],
+  '4': [-0.013, -0.057, 0.719],
+  '5': [-0.019, -0.034, 0.797],
+  '6': [0.005, -0.065, 0.766],
+  '7': [0.001, -0.05, 0.703],
+  '8': [-0.005, -0.05, 0.734],
+  '9': [0.005, -0.034, 0.766],
+  A: [0.001, -0.057, 0.719],
+};
+
 /**
  * Four rhombus badges in a diamond cross, top-left corner:
  *    T
@@ -326,9 +350,13 @@ function Corner({ stars, className }: { stars: Stars; className: string }) {
  */
 function StatDiamonds({ card }: { card: CardDef }) {
   // One metal-edged diamond (same footprint as the old four tiles: centre 20.3cqw, half-diagonal
-  // 20.2cqw -> side 28.57cqw), the four numbers grouped close around its centre.
-  const d = 8.4;
-  const pos: Record<Side, [number, number]> = { top: [0, -d], right: [d, 0], bottom: [0, d], left: [-d, 0] };
+  // 20.2cqw -> side 28.57cqw), the four numbers spaced evenly around its centre.
+  const pos: Record<Side, [number, number]> = {
+    top: [0, -STAT_DY],
+    right: [STAT_DX, 0],
+    bottom: [0, STAT_DY],
+    left: [-STAT_DX, 0],
+  };
   return (
     <div className="absolute left-[1.5cqw] top-[1.5cqw] h-[40.6cqw] w-[40.6cqw] drop-shadow-[0_1px_2px_rgba(0,0,0,0.7)]">
       <div
@@ -337,13 +365,24 @@ function StatDiamonds({ card }: { card: CardDef }) {
       />
       {(Object.keys(pos) as Side[]).map((side) => {
         const [dx, dy] = pos[side];
+        const label = statLabel(card.stats[side]);
+        const [ix, iy, ih] = STAT_INK[label] ?? [0, 0, STAT_CAP];
+        const k = STAT_CAP / ih; // same visible height for every figure
         return (
           <span
             key={side}
-            className="absolute flex h-[12cqw] w-[12cqw] -translate-x-1/2 -translate-y-1/2 items-center justify-center font-serif text-[14.5cqw] font-bold leading-none text-white [text-shadow:0_0.4cqw_0.8cqw_#000]"
-            style={{ left: `${20.3 + dx}cqw`, top: `${20.3 + dy}cqw` }}
+            className="absolute flex h-[12cqw] w-[12cqw] items-center justify-center font-serif font-bold leading-none text-white [text-shadow:0_0.4cqw_0.8cqw_#000]"
+            style={{
+              WebkitTextStroke: '0.45cqw #05070d',
+              paintOrder: 'stroke fill',
+              left: `${20.3 + dx}cqw`,
+              top: `${20.3 + dy}cqw`,
+              fontSize: `${STAT_SIZE * k}cqw`,
+              // Centre the visible ink (not the font's line box) on the point.
+              transform: `translate(calc(-50% - ${ix}em), calc(-50% - ${iy}em))`,
+            }}
           >
-            {statLabel(card.stats[side])}
+            {label}
           </span>
         );
       })}

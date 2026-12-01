@@ -7,6 +7,7 @@
  *
  * Public API: `sfx.*`, `isMuted()`, `setMuted()` (mute choice is remembered).
  */
+import { AUDIO_EXT, sharedAudio } from './audioContext';
 import { music, TRACKS } from './music';
 import { load, save } from './storage';
 
@@ -33,19 +34,14 @@ let preloaded = false;
 function audio(): AudioContext | null {
   if (muted || typeof window === 'undefined') return null;
   if (!ctx) {
-    const AC: typeof AudioContext | undefined =
-      window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AC) return null;
-    try {
-      ctx = new AC();
-    } catch {
-      return null;
-    }
+    ctx = sharedAudio();
+    if (!ctx) return null;
     out = ctx.createGain();
     out.gain.value = SFX_VOLUME;
     out.connect(ctx.destination);
   }
-  if (ctx.state === 'suspended') void ctx.resume();
+  if (ctx.state === 'suspended' && !document.hidden) void ctx.resume().catch(() => {});
+  if (out) out.gain.value = SFX_VOLUME;
   if (!preloaded) preload(ctx);
   return ctx;
 }
@@ -56,7 +52,7 @@ function preload(c: AudioContext): void {
   for (const track of TRACKS) {
     for (const name of SAMPLES) {
       const key = `${track.id}/${name}`;
-      const url = `${import.meta.env.BASE_URL}audio/sfx/${key}.ogg`;
+      const url = `${import.meta.env.BASE_URL}audio/sfx/${key}.${AUDIO_EXT}`;
       void fetch(url)
         .then((r) => {
           if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -584,5 +580,6 @@ export function isMuted(): boolean {
 export function setMuted(value: boolean): void {
   muted = value;
   save('muted', value);
-  if (muted && ctx && ctx.state === 'running') void ctx.suspend();
+  // Silence the effects only: the engine is shared with the music, so it keeps running.
+  if (muted && out) out.gain.value = 0;
 }

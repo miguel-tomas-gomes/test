@@ -39,6 +39,16 @@ button {
   cursor: pointer;
 }
 
+/* "Rotate your phone": the phone icon tips over to landscape and back. */
+@keyframes rotate-hint {
+  0%, 20% { transform: rotate(0deg); }
+  45%, 75% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+.rotate-hint {
+  animation: rotate-hint 2.4s ease-in-out infinite;
+}
+
 /* Owner colours with a subtle inner vignette. */
 .owner-blue {
   background:

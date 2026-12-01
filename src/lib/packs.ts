@@ -29,16 +29,16 @@ function rollStars(weights: [number, number, number, number, number]): Stars {
 export const PACK_SIZE = 5;
 
 /**
- * The first pack is the whole starter deck, rigged: one card of each rank, 1★ to 5★, revealed
- * in rising order (a rare, an epic and, last, a legendary among them). Exactly 15★, the deck
- * cap, so it's as strong as a starter deck can be and still valid. All different art.
+ * Every pack is a whole deck, rigged: one card of each rank, 1★ to 5★, revealed in rising order
+ * (a rare, an epic and, last, a legendary among them). Exactly 15★, the deck cap, so it's as
+ * strong as a deck can be and still valid. All different art.
  */
-export function firstPack(): string[] {
+export function deckPack(): string[] {
   const used = new Set<string>();
   return [draw([1], used), draw([2], used), draw([3], used), draw([4], used), draw([5], used)];
 }
 
-/** An earned pack: four cards of any rank (mostly low), the last one 2★ or better. */
+/** An unrigged pack: four cards of any rank (mostly low), the last one 2★ or better. Unused for now. */
 export function randomPack(): string[] {
   const used = new Set<string>();
   const low = () => draw([rollStars([36, 34, 22, 6, 2])], used);

@@ -6,6 +6,12 @@ import { CARDS, DECK_SIZE, DECK_STAR_CAP, getCard, statTotal } from '../lib/card
 
 export const SAVE_KEY = 'duelusitano_save_v1';
 
+/**
+ * Prototype: progress lives only in memory, so every page load starts a new game (starter pack
+ * first) and any old save is wiped. Set to true to keep progress between visits again.
+ */
+const PERSIST = false;
+
 export interface PlayerStats {
   wins: number;
   losses: number;
@@ -48,6 +54,10 @@ const count = (v: unknown) => (Number.isInteger(v) && (v as number) > 0 ? (v as 
 export function loadSave(): PlayerSave {
   const fresh = newSave();
   try {
+    if (!PERSIST) {
+      window.localStorage.removeItem(SAVE_KEY);
+      return fresh;
+    }
     const raw = window.localStorage.getItem(SAVE_KEY);
     if (!raw) return fresh;
     const s = JSON.parse(raw) as Partial<PlayerSave>;
@@ -78,6 +88,7 @@ export function loadSave(): PlayerSave {
 }
 
 export function writeSave(save: PlayerSave): void {
+  if (!PERSIST) return;
   try {
     window.localStorage.setItem(SAVE_KEY, JSON.stringify(save));
   } catch {
