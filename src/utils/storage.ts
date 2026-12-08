@@ -60,7 +60,17 @@ export function loadSave(): PlayerSave {
     }
     const raw = window.localStorage.getItem(SAVE_KEY);
     if (!raw) return fresh;
-    const s = JSON.parse(raw) as Partial<PlayerSave>;
+    return parseSave(JSON.parse(raw));
+  } catch {
+    return fresh;
+  }
+}
+
+/** A stored PlayerSave, checked: unknown cards dropped, counts sanitised, a broken deck rebuilt. */
+function parseSave(raw: unknown): PlayerSave {
+  const fresh = newSave();
+  try {
+    const s = (raw ?? {}) as Partial<PlayerSave>;
     const owned: Record<string, number> = {};
     for (const [id, n] of Object.entries(s.ownedCards ?? {})) {
       if (KNOWN.has(id) && count(n)) owned[id] = count(n);
@@ -93,6 +103,95 @@ export function writeSave(save: PlayerSave): void {
     window.localStorage.setItem(SAVE_KEY, JSON.stringify(save));
   } catch {
     /* storage unavailable (private mode, quota): progress lasts for this session only */
+  }
+}
+
+// --- Manual save (the "Guardar jogo" option, 2026-12-02) ---------------------------------------
+// Independent of PERSIST: nothing is written unless the player picks "Guardar jogo", and a page
+// load resumes from that save when there is one.
+
+export const GAME_KEY = 'duelusitano_game_v1';
+
+/** Where the story stands; the tavern line itself is not stored (it resumes on a resting line). */
+export interface BragaFlags {
+  /** The stranger took the player to the main tavern: the guard now asks "Em que posso ajudar?". */
+  left: boolean;
+  /** Beat the stranger: his "Falar" offers to take the player to the main tavern; no more duels. */
+  beaten: boolean;
+  /** He has taken a card after a loss (only the first loss costs a card). */
+  stolen: boolean;
+  /** António has given his welcome: later visits get a short greeting. */
+  metAntonio: boolean;
+  /** Beat António once and took his Bacalhau: later duels are rematches without it. */
+  bacalhau: boolean;
+}
+
+export type SavedScreen = 'academy' | 'aula' | 'tavern' | 'map' | 'braga' | 'braga-city' | 'braga-tavern';
+const SAVED_SCREENS: SavedScreen[] = ['academy', 'aula', 'tavern', 'map', 'braga', 'braga-city', 'braga-tavern'];
+
+export interface GameProgress {
+  screen: SavedScreen;
+  /** The player's name, given to Inês at the academy ('' = not asked yet). */
+  name: string;
+  braga: BragaFlags;
+  /** The starter pack and Inês's hand, fixed for the whole game. */
+  starter: string[];
+  ines: string[];
+  /** The Careto has been taken. */
+  rematch: boolean;
+  /** Inês has handed over the entry document. */
+  hasPass: boolean;
+  /** Where the traveller stands on the map. */
+  city: string;
+}
+
+export interface SavedGame {
+  save: PlayerSave;
+  progress: GameProgress;
+}
+
+/** Writes the game; false when storage is unavailable (private mode, quota). */
+export function saveGame(game: SavedGame): boolean {
+  try {
+    window.localStorage.setItem(GAME_KEY, JSON.stringify({ ...game, savedAt: Date.now() }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const cardList = (v: unknown) =>
+  Array.isArray(v) && v.length === DECK_SIZE && v.every((id) => typeof id === 'string' && KNOWN.has(id)) ? (v as string[]) : null;
+
+/** The saved game, or null when there is none or it can't be used. Never throws. */
+export function loadGame(): SavedGame | null {
+  try {
+    const raw = window.localStorage.getItem(GAME_KEY);
+    if (!raw) return null;
+    const g = JSON.parse(raw) as Partial<SavedGame>;
+    const p = g.progress;
+    const starter = cardList(p?.starter);
+    const ines = cardList(p?.ines);
+    if (!p || !starter || !ines || !g.save) return null;
+    // Reuse loadSave's checks on the card part.
+    const save = parseSave(g.save);
+    return {
+      save,
+      progress: {
+        screen: SAVED_SCREENS.includes(p.screen as SavedScreen) ? (p.screen as SavedScreen) : 'tavern',
+        // Saves from before the academy have no name.
+        name: typeof p.name === 'string' ? p.name.slice(0, 14) : '',
+        // Saves from before Braga's city have no flags.
+        braga: { left: p.braga?.left === true, beaten: p.braga?.beaten === true, stolen: p.braga?.stolen === true, metAntonio: p.braga?.metAntonio === true, bacalhau: p.braga?.bacalhau === true },
+        starter,
+        ines,
+        rematch: p.rematch === true,
+        hasPass: p.hasPass === true,
+        city: typeof p.city === 'string' ? p.city : 'braganca',
+      },
+    };
+  } catch {
+    return null;
   }
 }
 
@@ -151,6 +250,33 @@ export function addCards(save: PlayerSave, ids: readonly string[]): PlayerSave {
   const ownedCards = { ...save.ownedCards };
   for (const id of ids) ownedCards[id] = (ownedCards[id] ?? 0) + 1;
   return { ...save, ownedCards };
+}
+
+/**
+ * One copy of `id` leaves the collection (the Braga stranger's steal). When the last copy goes and
+ * it was in the hand, a spare owned card with art not already in the hand takes its place (the
+ * strongest such card); with no spare, the best legal deck from what is left.
+ */
+export function takeCard(save: PlayerSave, id: string): PlayerSave {
+  const ownedCards = { ...save.ownedCards };
+  if (!ownedCards[id]) return save;
+  ownedCards[id] -= 1;
+  if (ownedCards[id] > 0) return { ...save, ownedCards };
+  delete ownedCards[id];
+  let activeDeck = save.activeDeck;
+  if (activeDeck.includes(id)) {
+    const rest = activeDeck.filter((x) => x !== id);
+    const arts = new Set(rest.map((x) => getCard(x).image ?? x));
+    const total = (x: string) => {
+      const s = getCard(x).stats;
+      return s.top + s.right + s.bottom + s.left;
+    };
+    const spare = Object.keys(ownedCards)
+      .filter((x) => KNOWN.has(x) && !rest.includes(x) && !arts.has(getCard(x).image ?? x))
+      .sort((a, b) => total(b) - total(a))[0];
+    activeDeck = spare ? activeDeck.map((x) => (x === id ? spare : x)) : (bestDeck(ownedCards) ?? rest);
+  }
+  return { ...save, ownedCards, activeDeck };
 }
 
 export function recordResult(save: PlayerSave, result: MatchResult): PlayerSave {

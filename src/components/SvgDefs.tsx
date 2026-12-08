@@ -14,6 +14,32 @@ export function SvgDefs() {
           <stop offset="1" stopColor="#ca8a04" />
         </linearGradient>
 
+        {/* Plate buttons and icon medallions (see Buttons.tsx) */}
+        <linearGradient id="ui-lacq" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#2a2118" />
+          <stop offset="1" stopColor="#15100b" />
+        </linearGradient>
+        {/* Academy menus: slate panel (stone walls / seats of the Átrio and Aula; user, 2026-12-08). */}
+        <linearGradient id="ui-slate" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#232a3c" />
+          <stop offset="1" stopColor="#111522" />
+        </linearGradient>
+        {/* Brushed gold for the text box rails and plate rims. */}
+        <linearGradient id="ui-brass" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#e2c983" />
+          <stop offset="0.4" stopColor="#b59449" />
+          <stop offset="1" stopColor="#7d6230" />
+        </linearGradient>
+        <radialGradient id="ui-med" cx="0.4" cy="0.3" r="0.8">
+          {/* Slate like the menus (user, 2026-12-08; was brown lacquer #2e251a -> #120d08). */}
+          <stop offset="0" stopColor="#2a3246" />
+          <stop offset="1" stopColor="#0f131d" />
+        </radialGradient>
+        <linearGradient id="ui-press" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#000" stopOpacity="0.32" />
+          <stop offset="0.4" stopColor="#000" stopOpacity="0" />
+        </linearGradient>
+
         {/* Rank name labels (see RankNameplate.tsx) */}
         <linearGradient id="rn-parch" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#e9dabd" />

@@ -5,6 +5,23 @@
   --font-serif: 'Cinzel', 'Playfair Display', Georgia, serif;
   --color-gold: #d4af37;
   --color-brass: #b59449;
+  /* DESIGN.md tokens used by the tavern and newer screens. */
+  --color-ink: #2b1d0e;
+  --color-lacquer: #1c1610;
+  --color-parchment-text: #f1e4c6;
+  --color-antique-gold: #c9a85a;
+  --color-muted-gold: #9a7d45;
+  --color-rim: rgba(4, 7, 6, 0.92);
+  /* Bold menus (art-preview/menus-ousados.html, approved 2026-12-03). */
+  --color-night: #070a12;
+  --color-parch: #e9dabd;
+  --color-parch-dark: #cdb68c;
+  --color-oxblood: #3d0b14;
+  --color-wax: #7c1829;
+  --color-wax-hi: #9a2a36;
+  --color-gold-hi: #e2c983;
+  /* Slate menus (user, 2026-12-08). */
+  --color-slate: #1a2030;
 }
 
 :root {
@@ -80,6 +97,105 @@ button {
 .brass-line.vertical {
   background: linear-gradient(180deg, #7d6230, #b59449 18%, #e2c983 50%, #b59449 82%, #7d6230);
 }
+
+/* Slanted plates sitting on a hard shadow (plate buttons, answer pennants; art-preview/
+   menus-ousados.html, 2026-12-03). Hover / current: the face lifts off its shadow. Press: the face
+   lands on the shadow. Keyboard focus: a ring drawn on the plate's own shape. No glow. */
+.plate-lift,
+.plate-label,
+.pen-lift,
+.pen-label {
+  transition: transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.15s;
+}
+.plate-focus { opacity: 0; }
+.plate:focus-visible .plate-focus { opacity: 1; }
+.plate:enabled:hover .plate-lift,
+.plate:enabled:hover .plate-label,
+.plate:focus-visible .plate-lift,
+.plate:focus-visible .plate-label { transform: translate(0, -3px); }
+.plate:enabled:active .plate-lift,
+.plate:enabled:active .plate-label { transform: translate(0, 4px); transition-duration: 0.05s; }
+.plate:disabled { opacity: 0.45; cursor: default; }
+
+.pen-shadow { fill: var(--color-night); transition: fill 0.15s; }
+.pen-face { fill: url(#ui-lacq); stroke: var(--color-muted-gold); stroke-width: 1.3; transition: stroke 0.15s; }
+.pen[data-current] .pen-lift,
+.pen[data-current] .pen-label { transform: translate(-3px, -3px); }
+.pen[data-current] .pen-shadow { fill: var(--color-wax); }
+.pen[data-current] .pen-face { stroke: var(--color-gold-hi); }
+.pen:enabled:active .pen-lift,
+.pen:enabled:active .pen-label { transform: translate(4px, 4px); transition-duration: 0.05s; }
+/* Academy menus (symmetric, slate): the plate lifts straight up off a shadow straight below. */
+.pen[data-sym] .pen-face { fill: url(#ui-slate); }
+.pen[data-sym][data-current] .pen-lift,
+.pen[data-sym][data-current] .pen-label { transform: translate(0, -3px); }
+.pen[data-sym]:enabled:active .pen-lift,
+.pen[data-sym]:enabled:active .pen-label { transform: translate(0, 4px); }
+
+.medal {
+  translate: 0 0;
+  transition: translate 0.15s ease-out, color 0.15s;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.75)) drop-shadow(0 4px 8px rgba(0, 0, 0, 0.45));
+}
+.plate-ln { transition: stroke 0.15s; }
+.plate-press { opacity: 0; }
+.medal:enabled:hover { translate: 0 -1px; }
+.medal:enabled:hover .plate-ln { stroke: #e2c983; }
+.medal:enabled:active { translate: 0 1px; }
+.medal:enabled:active .plate-press { opacity: 1; }
+.medal:focus-visible .plate-focus { opacity: 1; }
+.medal:disabled { opacity: 0.45; cursor: default; }
+.medal { color: var(--color-antique-gold); }
+/* The small (36 px) phone medallions still take a 44 px touch. */
+.medal::before { content: ''; position: absolute; inset: min(0px, calc((100% - 44px) / 2)); }
+.medal:enabled:hover { color: #f0d98c; }
+.medal-off { color: rgba(201, 168, 90, 0.5); }
+.text-btn { color: rgba(241, 228, 198, 0.8); transition: color 0.15s; }
+.text-btn:enabled:hover,
+.text-btn:focus-visible { color: var(--color-parchment-text); }
+.text-btn-mark { opacity: 0; transition: opacity 0.15s; }
+.text-btn:enabled:hover .text-btn-mark,
+.text-btn:focus-visible .text-btn-mark { opacity: 1; }
+.text-btn:disabled { opacity: 0.45; cursor: default; }
+
+/* Name board (NameBoard.tsx, art-preview/nome.html): slate letter keys, hard shadow straight below. */
+.nb-key {
+  position: relative; height: clamp(26px, 7.4dvh, 48px); padding: 0; cursor: pointer;
+  font: 600 clamp(13px, 3.1dvh, 21px)/1 var(--font-sans, Inter, sans-serif); color: var(--color-parchment-text);
+  background: linear-gradient(180deg, #2c3550, #151a29); border: 1px solid rgb(154 125 69 / 0.6);
+  box-shadow: 0 4px 0 var(--color-night); -webkit-tap-highlight-color: transparent;
+  transition: transform 0.12s, box-shadow 0.12s, color 0.12s, border-color 0.12s;
+}
+.nb-key[data-wide] {
+  display: flex; align-items: center; justify-content: center; gap: 0.5em;
+  font: 700 clamp(9.5px, 2dvh, 13.5px)/1 Cinzel, serif; letter-spacing: 0.1em; text-transform: uppercase;
+}
+.nb-key[data-current]:enabled { transform: translateY(-3px); box-shadow: 0 7px 0 var(--color-wax); border-color: var(--color-gold-hi); color: var(--color-gold-hi); }
+.nb-key[data-hit], .nb-key:enabled:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--color-night); }
+.nb-key[data-on] { color: var(--color-gold-hi); border-color: var(--color-gold-hi); }
+.nb-key[data-primary] { background: linear-gradient(180deg, var(--color-parch), var(--color-parch-dark)); color: var(--color-ink); border-color: var(--color-gold-hi); }
+.nb-key[data-primary][data-current] { color: var(--color-ink); }
+.nb-key:disabled { opacity: 0.38; cursor: default; }
+.nb-slot {
+  height: clamp(26px, 6.4dvh, 44px); display: grid; place-items: end center; padding-bottom: 4px;
+  font: 600 clamp(15px, 4dvh, 26px)/1 Inter, sans-serif; color: var(--color-parchment-text);
+  border-bottom: 2px solid rgb(154 125 69 / 0.4);
+}
+.nb-slot[data-filled] { border-color: var(--color-muted-gold); }
+.nb-slot[data-at] { border-color: var(--color-gold-hi); border-bottom-width: 3px; }
+.nb-field {
+  width: 100%; background: #0b0e18; border: 1px solid var(--color-muted-gold); border-bottom: 3px solid var(--color-gold-hi);
+  color: var(--color-parchment-text); font: 600 clamp(16px, 4dvh, 26px) Inter, sans-serif; padding: 0.3em 0.6em;
+  outline: none; text-align: center; letter-spacing: 0.04em;
+}
+.nb-field::placeholder { color: rgb(241 228 198 / 0.35); }
+.nb-mode {
+  display: flex; align-items: center; gap: 0.5em; padding: 0.35em 0.9em; cursor: pointer;
+  font: 700 clamp(9.5px, 1.8dvh, 12px)/1 Cinzel, serif; letter-spacing: 0.1em; text-transform: uppercase;
+  color: rgb(241 228 198 / 0.67); background: #0b0e18; border: 1px solid rgb(154 125 69 / 0.55);
+}
+.nb-mode svg { width: 1.3em; height: 1.3em; }
+.nb-mode[aria-pressed='true'] { color: var(--color-ink); background: linear-gradient(180deg, var(--color-parch), var(--color-parch-dark)); border-color: var(--color-gold-hi); }
 
 /* Card illustration: soft fades on the bottom (behind the name label) and side edges. */
 .card-art-img {

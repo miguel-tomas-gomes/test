@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
-import { Music, RotateCcw, SkipForward, Volume2, VolumeX } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { Board } from '../components/Board';
-import { PARCHMENT_BUTTON } from '../components/buttonStyles';
+import { IconMedal, PlateButton } from '../components/Buttons';
 import { Card, FLIP_MS, type FlipCue } from '../components/Card';
 import { CoinToss } from '../components/CoinToss';
+import { HandPicker, ownedCopies, type Copy } from '../components/HandPicker';
 import { useMedia } from '../components/RotateGate';
 import { chooseMove } from '../lib/ai';
 import { cardName, DECK_SIZE, dealHands, getCard } from '../lib/cards';
 import { emptyBoard, emptyCells, other, resolvePlacement, score } from '../lib/rules';
 import { music } from '../lib/music';
-import { isMuted, setMuted, sfx } from '../lib/sound';
+import { sfx } from '../lib/sound';
 import type { CardInstance, Cell, Owner } from '../types';
 import type { MatchResult } from '../utils/storage';
 
@@ -21,6 +22,10 @@ interface Match {
 }
 
 /** Time for the placement snap before the first capture flips. */
+/** Fade from black onto the board (1 s until 2026-12-08; user: slightly slower). */
+const OPEN_FADE_S = 1.6;
+/** The previous screen's song fades out over this as the duel opens, then Palmas starts. */
+const OPEN_MUSIC_FADE_S = 1.2;
 const PLACE_MS = 240;
 /** Opponent's turn: pause before it starts browsing, time per card it considers, hold on its pick. */
 const AI_BROWSE_START_MS = 250;
@@ -65,8 +70,8 @@ let uidSeq = 0;
 const hand = (owner: Owner, ids: string[]): CardInstance[] =>
   ids.map((cardId) => ({ uid: `${owner}-${Date.now().toString(36)}-${uidSeq++}`, cardId, owner }));
 
-function newMatch(deck?: readonly string[]): Match {
-  const [blue, red] = dealHands(deck);
+function newMatch(deck?: readonly string[], opponent?: readonly string[]): Match {
+  const [blue, red] = dealHands(deck, opponent);
   return { cells: emptyBoard(), hands: { blue: hand('blue', blue), red: hand('red', red) }, turn: Math.random() < 0.5 ? 'blue' : 'red' };
 }
 
@@ -76,12 +81,57 @@ interface BattleProps {
   onResult?: (result: MatchResult) => void;
   /** "Novo Duelo" on the result screen: opens a booster pack before the next duel. */
   onNewDuel?: () => void;
+  /** A fixed opponent hand (a tavern host's cards) instead of a matched random one. */
+  opponent?: readonly string[];
+  /** Label of the button on the result screen: "Regressar" for every duel (user, 2026-12-02). */
+  endLabel?: string;
+  /** Choose the hand inside the duel, before the hands are dealt (tavern rematches): the deck
+      window opens over the board and the deal waits for "Iniciar duelo". */
+  builder?: {
+    owned: Record<string, number>;
+    /** The chosen hand (saved as the active deck). */
+    onDeck: (deck: string[]) => void;
+    /** "Voltar": leave without playing. */
+    onBack: () => void;
+  };
+  /** The cogwheel "Opções" medal (it holds the music and sound medals), placed first in the HUD.
+      Gets the HUD's medal size. */
+  options?: (medalClass: string) => ReactNode;
+  /** Braga's "casas minadas": tile indexes where a card counts 1 lower on every side. */
+  mines?: readonly number[];
 }
 
-export function BattleScreen({ deck, onResult, onNewDuel }: BattleProps) {
+const NO_MINES: readonly number[] = [];
+
+/** Choosing the hand (user, 2026-12-07; replaces the old deck window, DeckBuilder.tsx): the
+    opponent's column is dealt first, then a window over the board offers the whole collection and
+    each card picked swooshes into the player's column, one at a time. */
+const COLUMN_PICKER = true;
+
+/** A copy picked into the column, with its duel card. */
+interface Pick {
+  copy: Copy;
+  inst: CardInstance;
+}
+
+export function BattleScreen({ deck, onResult, onNewDuel, opponent, endLabel = 'Regressar', builder, options, mines = NO_MINES }: BattleProps) {
+  const minesRef = useRef(mines);
+  minesRef.current = mines;
   const portrait = usePortrait();
   const short = useMedia(SHORT_QUERY) && !portrait;
-  const [match, setMatch] = useState<Match>(() => newMatch(deck));
+  /** The hand this duel deals (the deck window can change it before the deal). */
+  const deckRef = useRef(deck);
+  /** The deck window is open: the deal waits for it. */
+  const [picking, setPicking] = useState(!!builder);
+  /** The hand is chosen card by card into the column (test version). */
+  const columnPick = COLUMN_PICKER && !!builder;
+  const [picks, setPicks] = useState<Pick[]>([]);
+  const owned = builder?.owned;
+  const copies = useMemo(() => (owned ? ownedCopies(owned) : []), [owned]);
+  const [match, setMatch] = useState<Match>(() => {
+    const m = newMatch(deck, opponent);
+    return columnPick ? { ...m, hands: { ...m.hands, blue: [] } } : m;
+  });
   const onResultRef = useRef(onResult);
   onResultRef.current = onResult;
   const [flips, setFlips] = useState<Record<number, FlipCue>>({});
@@ -89,9 +139,6 @@ export function BattleScreen({ deck, onResult, onNewDuel }: BattleProps) {
   const [selected, setSelected] = useState<string | null>(null);
   const [shown, setShown] = useState<Record<Owner, number>>({ blue: 5, red: 5 });
   const [over, setOver] = useState(false);
-  const [muted, setMutedState] = useState(isMuted);
-  const [musicOn, setMusicOn] = useState(music.isEnabled);
-  const [trackName, setTrackName] = useState(() => music.track().name);
 
   /** Coin toss in progress (a new key remounts it for every match). */
   const [toss, setToss] = useState<{ key: number; winner: Owner } | null>(() => ({ key: 0, winner: match.turn }));
@@ -122,9 +169,13 @@ export function BattleScreen({ deck, onResult, onNewDuel }: BattleProps) {
   }, []);
 
   // Sound starts as the page loads where the browser allows it; where it doesn't, the first
-  // click / tap / key press starts the song and the sound effects.
+  // click / tap / key press starts the song and the sound effects. Every duel plays Palmas; it
+  // ends with the duel, and the screen the duel returns to picks the next song.
   useEffect(() => {
     let live = true;
+    // The screen's song fades out as the duel opens (if a fade to black hasn't ended it already),
+    // and Palmas starts under the fade from black (user, 2026-12-08).
+    music.useTrack('palmas', OPEN_MUSIC_FADE_S);
     const stopMusic = music.armAutostart();
     sfx.warmUp();
     // Wait (at most 3 s) for the song to start, unless the browser is blocking sound.
@@ -146,6 +197,9 @@ export function BattleScreen({ deck, onResult, onNewDuel }: BattleProps) {
       live = false;
       stopMusic();
       remove();
+      // No song is picked here: every screen a duel returns to picks its own (Academia, Taberna,
+      // Cidade...). Switching to Taberna on the way out made the academy re-decode its songs while
+      // the Átrio/Aula faded in (2026-12-08).
     };
   }, []);
 
@@ -187,14 +241,74 @@ export function BattleScreen({ deck, onResult, onNewDuel }: BattleProps) {
     later(at - DEAL_SIDE_GAP_MS - DEAL_STEP_MS + DEAL_SWOOSH_S * 1000, () => setDealDone(true));
   }, [later]);
 
-  // The first deal starts as soon as the board has faded in.
+  /** Column picking: only the opponent's column is dealt; the window opens once it has landed. */
+  const [redIn, setRedIn] = useState(false);
+  const dealRed = useCallback(() => {
+    setDealt({ blue: 0, red: 0 });
+    setRedIn(false);
+    let at = 150;
+    for (let i = 1; i <= DECK_SIZE; i++) {
+      later(at, () => {
+        setDealt((d) => ({ ...d, red: i }));
+        sfx.deal();
+      });
+      at += DEAL_STEP_MS;
+    }
+    later(at - DEAL_STEP_MS + DEAL_SWOOSH_S * 1000 + 200, () => {
+      setRedIn(true);
+      setDealDone(true);
+    });
+  }, [later]);
+
+  // The first deal starts as soon as the board has faded in (column picking: the opponent's side).
   const firstDeal = useRef(true);
   useEffect(() => {
-    if (faded && firstDeal.current) {
+    if (!faded || !firstDeal.current) return;
+    if (columnPick && picking) {
+      firstDeal.current = false;
+      dealRed();
+    } else if (!picking) {
       firstDeal.current = false;
       startDeal();
     }
-  }, [faded, startDeal]);
+  }, [faded, picking, startDeal, dealRed, columnPick]);
+
+  // --- Column picking: each card picked swooshes into the column; a tap in the column sends it back.
+  const picksRef = useRef<Pick[]>([]);
+  const commitPicks = (next: Pick[], swoosh: boolean) => {
+    picksRef.current = next;
+    setPicks(next);
+    const m = { ...matchRef.current, hands: { ...matchRef.current.hands, blue: next.map((p) => p.inst) } };
+    matchRef.current = m;
+    setMatch(m);
+    if (!swoosh) return setDealt((d) => ({ ...d, blue: next.length }));
+    // Mount the new card undealt first, then let it swoosh in like the deal.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        setDealt((d) => ({ ...d, blue: next.length }));
+        sfx.deal();
+      }),
+    );
+  };
+  const addPick = (copy: Copy) => {
+    const p = picksRef.current;
+    if (p.length >= DECK_SIZE || p.some((x) => x.copy.key === copy.key)) return;
+    commitPicks([...p, { copy, inst: hand('blue', [copy.id])[0] }], true);
+  };
+  const removePick = (uid: string) => commitPicks(picksRef.current.filter((x) => x.inst.uid !== uid), false);
+  /** "Iniciar duelo" with a full column: the coin toss follows (the opponent is already dealt). */
+  const startPicked = () => {
+    const p = picksRef.current;
+    if (p.length < DECK_SIZE) return;
+    const ids = p.map((x) => x.copy.id);
+    deckRef.current = ids;
+    builder?.onDeck(ids);
+    const m: Match = { cells: emptyBoard(), hands: { blue: p.map((x) => x.inst), red: matchRef.current.hands.red }, turn: Math.random() < 0.5 ? 'blue' : 'red' };
+    matchRef.current = m;
+    setMatch(m);
+    setToss((t) => ({ key: (t?.key ?? 0) + 1, winner: m.turn }));
+    setPicking(false);
+  };
 
   /** The coin has reached the starting player's marker: the first turn begins. */
   const onTossDone = useCallback(() => {
@@ -202,9 +316,18 @@ export function BattleScreen({ deck, onResult, onNewDuel }: BattleProps) {
     later(250, () => setBusy(false));
   }, [later]);
 
+  /** Deals a fresh match from `deckRef` (with the deck window: once a hand is chosen). */
   const restart = () => {
     clearTimers();
-    const m = newMatch(deck);
+    const m0 = newMatch(deckRef.current, opponent);
+    // Column picking starts from an empty column again.
+    const m = columnPick ? { ...m0, hands: { ...m0.hands, blue: [] } } : m0;
+    if (columnPick) {
+      picksRef.current = [];
+      setPicks([]);
+      setRedIn(false);
+    }
+    music.useTrack('palmas');
     matchRef.current = m;
     setMatch(m);
     setFlips({});
@@ -213,8 +336,15 @@ export function BattleScreen({ deck, onResult, onNewDuel }: BattleProps) {
     setOver(false);
     setBusy(true);
     setToss((t) => ({ key: (t?.key ?? 0) + 1, winner: m.turn }));
-    startDeal();
+    if (builder) {
+      // Every rematch starts with the deck window again; the deal follows "Iniciar duelo".
+      setDealt({ blue: 0, red: 0 });
+      setDealDone(false);
+      firstDeal.current = true;
+      setPicking(true);
+    } else startDeal();
   };
+
 
   /** Places a card, then flips every captured card together. */
   const playMove = useCallback(
@@ -223,7 +353,7 @@ export function BattleScreen({ deck, onResult, onNewDuel }: BattleProps) {
       const card = m.hands[owner].find((c) => c.uid === uid);
       if (!card || m.cells[index]) return;
 
-      const res = resolvePlacement(m.cells, index, card);
+      const res = resolvePlacement(m.cells, index, card, minesRef.current);
       const next: Match = {
         cells: res.cells,
         hands: { ...m.hands, [owner]: m.hands[owner].filter((c) => c.uid !== uid) },
@@ -258,7 +388,7 @@ export function BattleScreen({ deck, onResult, onNewDuel }: BattleProps) {
           onResultRef.current?.(final.blue > final.red ? 'win' : final.blue < final.red ? 'loss' : 'draw');
           try {
             const s = final;
-            music.duck(1.6);
+            music.end(); // the duel's song fades out under the closing notes
             if (s.blue > s.red) sfx.victory();
             else if (s.blue < s.red) sfx.defeat();
             else sfx.draw();
@@ -276,7 +406,7 @@ export function BattleScreen({ deck, onResult, onNewDuel }: BattleProps) {
   useEffect(() => {
     if (over || busy || match.turn !== 'red' || !emptyCells(match.cells).length) return;
     const hand = match.hands.red;
-    const move = chooseMove(match.cells, hand, match.hands.blue);
+    const move = chooseMove(match.cells, hand, match.hands.blue, minesRef.current);
     const target = move.handIndex;
     // Start up to two cards away from the chosen one and walk to it, one card at a time.
     const lo = Math.max(0, target - 2);
@@ -454,6 +584,7 @@ export function BattleScreen({ deck, onResult, onNewDuel }: BattleProps) {
   const focusCell = dragGhost ? dragCell : kb?.mode === 'board' && playerCanAct ? kb.cell : null;
   const ghostInst = dragGhost ? match.hands.blue.find((c) => c.uid === dragGhost.uid) : undefined;
 
+  const medalSize = short ? 'size-9' : 'size-11';
   const result = shown.blue > shown.red ? 'Vitória' : shown.blue < shown.red ? 'Derrota' : 'Empate';
 
   return (
@@ -461,43 +592,12 @@ export function BattleScreen({ deck, onResult, onNewDuel }: BattleProps) {
       className={`tabletop relative flex min-h-dvh items-center justify-center p-2 ${portrait ? 'pt-12' : ''}`}
       style={{ '--c': portrait ? SIZE_PORTRAIT : short ? SIZE_SHORT : SIZE_WIDE } as CSSProperties}
     >
-      <div data-hud className={short ? 'absolute right-1 top-1 z-30 flex flex-col gap-0.5' : 'absolute right-3 top-3 z-30 flex gap-1.5'}>
-        <IconButton
-          label={musicOn ? 'Desligar música' : 'Ligar música'}
-          pressed={musicOn}
-          onClick={() => {
-            music.setEnabled(!musicOn);
-            setMusicOn(!musicOn);
-          }}
-        >
-          <span className="relative block">
-            <Music className={`h-4 w-4 ${musicOn ? '' : 'opacity-50'}`} />
-            {!musicOn && <span className="absolute left-1/2 top-1/2 h-[1.5px] w-5 -translate-x-1/2 -translate-y-1/2 -rotate-45 bg-current" />}
-          </span>
-        </IconButton>
-        <button
-          type="button"
-          onClick={() => setTrackName(music.nextTrack().name)}
-          title="Mudar faixa"
-          aria-label={`Faixa: ${trackName}. Mudar faixa`}
-          className="flex items-center gap-1.5 rounded-md px-2 py-2 font-serif text-xs font-bold tracking-wide text-neutral-400 transition hover:bg-white/10 hover:text-white"
-        >
-          <SkipForward className="h-4 w-4" />
-          {!short && trackName}
-        </button>
-        <IconButton
-          label={muted ? 'Ativar som' : 'Silenciar'}
-          pressed={!muted}
-          onClick={() => {
-            setMuted(!muted);
-            setMutedState(!muted);
-          }}
-        >
-          {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-        </IconButton>
-        <IconButton label="Novo jogo" onClick={restart}>
-          <RotateCcw className="h-4 w-4" />
-        </IconButton>
+      <div data-hud className={short ? 'absolute right-1 top-1 z-30 flex flex-col gap-1' : 'absolute right-3 top-3 z-30 flex gap-2'}>
+        {/* Music and sound live in the cogwheel's "Opções" window (user, 2026-12-02). */}
+        {options?.(medalSize)}
+        <IconMedal className={medalSize} label="Recomeçar duelo" onClick={restart}>
+          <RotateCcw />
+        </IconMedal>
       </div>
 
       <LayoutGroup>
@@ -519,14 +619,14 @@ export function BattleScreen({ deck, onResult, onNewDuel }: BattleProps) {
             owner="blue"
             cards={match.hands.blue}
             active={!over && !toss && match.turn === 'blue'}
-            canAct={playerCanAct}
-            score={shown.blue}
+            canAct={playerCanAct || (columnPick && picking)}
+            score={columnPick && picking ? picks.length : shown.blue}
             revealed={dealt.blue}
             selectedUid={selected}
             cursorUid={kbHandUid}
             draggingUid={dragGhost?.uid ?? null}
-            onSelect={onSelect}
-            onDragStart={onDragStart}
+            onSelect={columnPick && picking ? removePick : onSelect}
+            onDragStart={columnPick && picking ? undefined : onDragStart}
           />
           <div className={`relative ${portrait || short ? '' : 'mt-[calc(var(--c)*0.2)]'}`}>
             <Board
@@ -537,6 +637,7 @@ export function BattleScreen({ deck, onResult, onNewDuel }: BattleProps) {
               onPlace={onPlace}
               focusCell={focusCell}
               instantUid={instantUid}
+              mines={mines}
             />
             <AnimatePresence>
               {over && (
@@ -554,16 +655,15 @@ export function BattleScreen({ deck, onResult, onNewDuel }: BattleProps) {
                   >
                     {result}
                   </motion.p>
-                  <motion.button
-                    type="button"
+                  <PlateButton
                     onClick={onNewDuel ?? restart}
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     transition={{ delay: 0.5, duration: 0.4 }}
-                    className={`${PARCHMENT_BUTTON} px-[calc(var(--c)*0.14)] py-[calc(var(--c)*0.06)] text-[calc(var(--c)*0.09)]`}
+                    className="min-h-11 px-[calc(var(--c)*0.2)] py-[calc(var(--c)*0.08)] text-[calc(var(--c)*0.085)]"
                   >
-                    Novo Duelo
-                  </motion.button>
+                    {endLabel}
+                  </PlateButton>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -574,7 +674,21 @@ export function BattleScreen({ deck, onResult, onNewDuel }: BattleProps) {
         </div>
       </LayoutGroup>
 
-      {toss && <CoinToss key={toss.key} winner={toss.winner} armed={armed} onDone={onTossDone} />}
+      {toss && !picking && <CoinToss key={toss.key} winner={toss.winner} armed={armed} onDone={onTossDone} />}
+      {/* Tavern rematches: choose the hand before both columns are dealt. */}
+      <AnimatePresence>
+        {builder && picking && columnPick && redIn && (
+          <HandPicker
+            key={`pick-${toss?.key ?? 0}`}
+            copies={copies}
+            picked={picks.map((p) => p.copy.key)}
+            portrait={portrait}
+            onPick={addPick}
+            onStart={startPicked}
+            onBack={builder.onBack}
+          />
+        )}
+      </AnimatePresence>
       {/* Opening fade from black over everything; the coin spins when it ends. */}
       {!faded && (
         <motion.div
@@ -582,7 +696,7 @@ export function BattleScreen({ deck, onResult, onNewDuel }: BattleProps) {
           className="pointer-events-none fixed inset-0 z-50 bg-black"
           initial={{ opacity: 1 }}
           animate={{ opacity: loaded ? 0 : 1 }}
-          transition={{ duration: 1, ease: 'easeOut' }}
+          transition={{ duration: OPEN_FADE_S, ease: 'easeInOut' }}
           onAnimationComplete={() => loaded && setFaded(true)}
         />
       )}
@@ -665,6 +779,7 @@ function HandColumn({ owner, cards, active, canAct, score, revealed, selectedUid
   const undealt = row && owner === 'red' ? 'translateY(-70%)' : 'translateY(70%)';
   return (
     <div
+      data-hand={owner}
       className={
         grid
           ? `grid grid-cols-[auto_auto] items-center gap-x-[calc(var(--c)*0.08)] ${row && owner === 'blue' ? 'order-last' : ''}`
@@ -806,17 +921,3 @@ function HandColumn({ owner, cards, active, canAct, score, revealed, selectedUid
   );
 }
 
-function IconButton({ label, onClick, pressed, children }: { label: string; onClick: () => void; pressed?: boolean; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      aria-pressed={pressed}
-      title={label}
-      className="rounded-md p-2 text-neutral-400 transition hover:bg-white/10 hover:text-white"
-    >
-      {children}
-    </button>
-  );
-}

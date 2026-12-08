@@ -191,8 +191,10 @@ function CardFace({ card, owner }: { card: CardDef; owner: Owner }) {
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_55%_48%,rgba(253,224,71,0.55)_0%,rgba(234,179,8,0.2)_35%,transparent_62%)]" />
       )}
       <CardArt card={card} />
+      {/* The bottom corner ornaments sit under the name label; borders and top corners over it. */}
+      <RankFrame stars={stars} part="under" />
       <RankNameplate name={cardName(card)} stars={stars} />
-      <RankFrame stars={stars} />
+      <RankFrame stars={stars} part="over" />
       <StatDiamonds card={card} />
     </>
   );
@@ -210,12 +212,13 @@ function CardBack() {
       <div className="absolute inset-0 bg-[#1c1610]" />
       <div className="absolute inset-[1.8cqw] overflow-hidden bg-[#0f172a]">
         {/* The PNG has a ragged transparent margin around the tile: enlarge it so the tile
-            itself covers the whole panel (tile spans ~85% of the square image, centre ~48.6% down). */}
+            itself covers the whole panel (armillary-sphere back, 2026-12-08: tile spans rows 34-989
+            of 1024 = 93.4%, centred; the old azulejo back was 85% at h-120%). */}
         <img
-          src={`${BASE}cards/Verso.png`}
+          src={`${BASE}cards/Verso.webp`}
           alt=""
           draggable={false}
-          className="absolute left-1/2 top-1/2 aspect-square h-[120%] w-auto max-w-none -translate-x-1/2 -translate-y-[48.6%]"
+          className="absolute left-1/2 top-1/2 aspect-square h-[109%] w-auto max-w-none -translate-x-1/2 -translate-y-1/2"
         />
       </div>
       {/* Thin muted-gold line framing the pattern, a fainter one inside the band, dark outer edge. */}
@@ -256,11 +259,21 @@ function CardArt({ card }: { card: CardDef }) {
   );
 }
 
-/** Crisp 2px outer border, 1px hairline inset 4px, and rank corner ornaments. */
-function RankFrame({ stars }: { stars: Stars }) {
+/**
+ * Crisp 2px outer border, 1px hairline inset 4px, and rank corner ornaments. Drawn in two parts so
+ * the name label can sit between them: "under" = the two bottom corners, "over" = the rest.
+ */
+function RankFrame({ stars, part }: { stars: Stars; part: 'under' | 'over' }) {
   const color = RANK_COLOR[stars];
   const lux = stars === 5;
   const hairline = stars <= 2 ? 0.55 : 0.9;
+  if (part === 'under')
+    return (
+      <div className="pointer-events-none absolute inset-0">
+        <Corner stars={stars} className="bottom-[4px] left-[4px] -scale-y-100" />
+        <Corner stars={stars} className="bottom-[4px] right-[4px] -scale-100" />
+      </div>
+    );
   return (
     <div className="pointer-events-none absolute inset-0">
       {lux ? (
@@ -276,8 +289,6 @@ function RankFrame({ stars }: { stars: Stars }) {
       )}
       <Corner stars={stars} className="left-[4px] top-[4px]" />
       <Corner stars={stars} className="right-[4px] top-[4px] -scale-x-100" />
-      <Corner stars={stars} className="bottom-[4px] left-[4px] -scale-y-100" />
-      <Corner stars={stars} className="bottom-[4px] right-[4px] -scale-100" />
     </div>
   );
 }

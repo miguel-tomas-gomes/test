@@ -4,6 +4,7 @@ dist
 *.tsbuildinfo
 .DS_Store
 audio-backup
+references
 
 art-backup
 __pycache__

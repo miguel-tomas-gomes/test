@@ -25,7 +25,7 @@ export interface CardDef {
   /** Id of the stronger version this card can evolve into. */
   evolvesTo?: string;
   stats: Stats;
-  /** File name inside /public/cards/ (transparent PNG). Omit to show the faction emblem. */
+  /** File name inside /public/cards/ (transparent WebP, 512 px, made by scripts/clean_art.py). Omit to show the faction emblem. */
   image?: string;
   /** Show the illustration mirrored left-to-right. */
   mirror?: boolean;

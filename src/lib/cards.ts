@@ -107,7 +107,11 @@ const ENEMY_MIX: [number, number, number] = [0, 4, 1];
  *   player:    two high, two medium, one low
  *   opponent:  four medium, one low
  */
-export function dealHands(playerDeck?: readonly string[]): [string[], string[]] {
+export function dealHands(playerDeck?: readonly string[], opponent?: readonly string[]): [string[], string[]] {
+  // A scripted opponent (a tavern host) brings her own fixed hand.
+  if (playerDeck && playerDeck.length === DECK_SIZE && opponent && opponent.length === DECK_SIZE) {
+    return [shuffle(playerDeck), shuffle(opponent)];
+  }
   if (playerDeck && playerDeck.length === DECK_SIZE) return [shuffle(playerDeck), matchedHand(playerDeck)];
   const taken = new Set<string>();
   const build = ([high, medium, low]: [number, number, number]) => {

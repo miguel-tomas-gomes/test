@@ -8,11 +8,11 @@ export interface AiMove {
 }
 
 /** Most cards the other side could flip with one reply. */
-function bestReply(cells: Cell[], replyHand: CardInstance[]): number {
+function bestReply(cells: Cell[], replyHand: CardInstance[], mines: readonly number[]): number {
   let best = 0;
   const free = emptyCells(cells);
   for (const card of replyHand) {
-    for (const cell of free) best = Math.max(best, resolvePlacement(cells, cell, card).steps.length);
+    for (const cell of free) best = Math.max(best, resolvePlacement(cells, cell, card, mines).steps.length);
   }
   return best;
 }
@@ -30,7 +30,7 @@ const NOISE = 10;
  * early, plus noise. Sometimes it simply plays any move that captures something (or any
  * move at all), the way a casual player would.
  */
-export function chooseMove(cells: Cell[], hand: CardInstance[], opponentHand: CardInstance[]): AiMove {
+export function chooseMove(cells: Cell[], hand: CardInstance[], opponentHand: CardInstance[], mines: readonly number[] = []): AiMove {
   const free = emptyCells(cells);
   const early = free.length / cells.length;
   const moves: { move: AiMove; flips: number; value: number }[] = [];
@@ -38,9 +38,9 @@ export function chooseMove(cells: Cell[], hand: CardInstance[], opponentHand: Ca
   hand.forEach((card, handIndex) => {
     const spend = statTotal(getCard(card.cardId)) * 0.05 * early;
     for (const cell of free) {
-      const res = resolvePlacement(cells, cell, card);
+      const res = resolvePlacement(cells, cell, card, mines);
       const flips = res.steps.length;
-      const threat = free.length === 1 ? 0 : bestReply(res.cells, opponentHand);
+      const threat = free.length === 1 ? 0 : bestReply(res.cells, opponentHand, mines);
       const value = flips * 10 - threat * CAUTION - spend + Math.random() * NOISE;
       moves.push({ move: { handIndex, cell }, flips, value });
     }

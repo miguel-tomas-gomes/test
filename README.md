@@ -63,7 +63,7 @@ All cards live in [`src/data/cards.json`](src/data/cards.json):
   "faction": "monumentos",
   "stars": 4,
   "stats": { "top": 7, "right": 8, "bottom": 6, "left": 8 },
-  "image": "mosteiro-dos-jeronimos.png",
+  "image": "mosteiro-dos-jeronimos.webp",
   "lore": { "pt": "…", "en": "…" }
 }
 ```
@@ -78,16 +78,18 @@ The *Monumentos* faction only has 2 cards so far, so it's the first place to add
 
 ## Card art
 
-Each card has one **transparent PNG** in `public/cards/`, named as the card's `image` field.
-Always add new art with the cleanup script (plain Python 3, no packages), from the project root:
+Each card has one **transparent WebP** (512 px) in `public/cards/`, named as the card's `image`
+field. Always add new art with the cleanup script (plain Python 3, no packages, plus ffmpeg for the
+WebP step), from the project root, starting from a transparent PNG:
 
 ```
 python scripts/clean_art.py add path/to/Source.png [Name.png]
 ```
 
-It keeps the untouched source in `art-backup/originals/` and writes a cleaned copy to
-`public/cards/`: faint haze and stray specks removed, the pale cut-out fringe recoloured as ink,
-and a thin dark ink outline so every illustration has the same edge.
+It keeps the untouched source in `art-backup/originals/`, cleans it at full size (faint haze and
+stray specks removed, the pale cut-out fringe recoloured as ink, and a thin dark ink outline so every
+illustration has the same edge), keeps that cleaned PNG in `art-backup/fullsize/`, and writes the
+game copy to `public/cards/<Name>.webp` (512 px, quality 85: about 40 KB instead of ~1.5 MB).
 
 The card component draws everything else in code:
 
@@ -123,5 +125,5 @@ src/
 - Capture flip: 300 ms total. The card turns to edge-on (90°, `rotateY` for left/right captures,
   `rotateX` for top/bottom), swaps its owner colour, then turns back from the other side, lifted to
   scale 1.08.
-- Chains: each further flip starts 180 ms after the previous one, with a rising chime;
-  `IGUAL!` / `SOMA!` / `COMBO!` banners appear as their first flip starts.
+- Captures are instantaneous: every card taken by one placement flips at the same moment, with a
+  single capture sound (a step higher for each extra card). There are no chains.

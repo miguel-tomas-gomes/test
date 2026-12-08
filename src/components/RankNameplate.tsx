@@ -9,8 +9,8 @@ const W = 220;
 const H = 36;
 const DARK = '#5a3a08';
 
-/** Rectangle with small concave (notched) corners of radius c. */
-function notched(x: number, y: number, w: number, h: number, c: number): string {
+/** Rectangle with small concave (notched) corners of radius c. Also used by the plate buttons. */
+export function notched(x: number, y: number, w: number, h: number, c: number): string {
   return (
     `M${x + c} ${y} H${x + w - c} A${c} ${c} 0 0 0 ${x + w} ${y + c} V${y + h - c} ` +
     `A${c} ${c} 0 0 0 ${x + w - c} ${y + h} H${x + c} A${c} ${c} 0 0 0 ${x} ${y + h - c} ` +

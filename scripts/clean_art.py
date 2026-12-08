@@ -1,22 +1,34 @@
 ﻿"""Card-art cut-out cleanup. Every card illustration in public/cards/ goes through this.
 
   add     <source.png> [Name.png]  NEW ART: keeps the untouched source in art-backup/originals/,
-                                   writes the cleaned copy to public/cards/ (run from the project root)
+                                   the cleaned full-size PNG in art-backup/fullsize/, and writes the
+                                   game copy public/cards/<Name>.webp (run from the project root)
+  web     <in> <out.webp> [max_px=512] [lossless]
+                                   game copy of any finished image (PNG, JPEG...; no cleanup): shrink
+                                   to fit max_px (0 = keep size), WebP quality 85 or lossless
   stats   <dir>                    count stray specks / faint noise / soft edge pixels per PNG
   preview <in.png> <out.png>       before|after over the card colour (+ a 1:1 zoom of the worst spot)
   clean   <in.png> <out.png>       write the cleaned image
 
-Needs only Python 3 (no packages). Input: 8-bit RGBA PNG with a transparent background.
+Needs Python 3 (no packages); the WebP step also needs ffmpeg on PATH. Input: 8-bit RGBA PNG with a
+transparent background.
 
 Cleanup: (1) drop faint noise (alpha < 24); (2) drop small islands not part of the subject;
 (3) firm up the soft edge (alpha curve 24..200 -> 0..255); (4) a thin dark ink outline around
-the subject, matching the line art.
+the subject, matching the line art. Cleanup always runs at full size; the game copy is shrunk
+afterwards (premultiplied area average, so transparent pixels never tint the edge).
 """
+import shutil
 import struct
+import subprocess
 import sys
+import tempfile
 import zlib
 from collections import deque
 from pathlib import Path
+
+WEB_MAX = 512  # px, longest side of the game copy (a card is shown at ~150-300 px)
+WEB_QUALITY = 85
 
 NOISE_A = 24
 ISLAND_MIN = 350  # pixels (at 1024 px) an island needs to be kept
@@ -267,6 +279,82 @@ def preview(src, dst):
     print(Path(src).name, st, f"zoom at ({bx},{by})")
 
 
+def _area_weights(n_in, n_out):
+    """For each output index, the (source index, weight) pairs of a box covering it."""
+    s = n_in / n_out
+    out = []
+    for o in range(n_out):
+        a, b = o * s, (o + 1) * s
+        taps = []
+        i = int(a)
+        while i < b and i < n_in:
+            wgt = min(b, i + 1) - max(a, i)
+            if wgt > 1e-9:
+                taps.append((i, wgt / s))
+            i += 1
+        out.append(taps)
+    return out
+
+
+def shrink(w, h, px, max_side=WEB_MAX):
+    """Area-average an RGBA image so its longest side is at most max_side (premultiplied alpha)."""
+    if max_side <= 0 or max(w, h) <= max_side:
+        return w, h, bytearray(px)
+    k = max_side / max(w, h)
+    W, H = max(1, round(w * k)), max(1, round(h * k))
+    wx, wy = _area_weights(w, W), _area_weights(h, H)
+    # Horizontal pass, premultiplied floats.
+    rows = []
+    for y in range(h):
+        base = y * w * 4
+        row = [0.0] * (W * 4)
+        for X, taps in enumerate(wx):
+            r = g = b = a = 0.0
+            for i, wt in taps:
+                j = base + 4 * i
+                al = px[j + 3] * wt
+                r += px[j] * al
+                g += px[j + 1] * al
+                b += px[j + 2] * al
+                a += al
+            o = 4 * X
+            row[o], row[o + 1], row[o + 2], row[o + 3] = r, g, b, a
+        rows.append(row)
+    # Vertical pass, then un-premultiply.
+    out = bytearray(W * H * 4)
+    for Y, taps in enumerate(wy):
+        acc = [0.0] * (W * 4)
+        for i, wt in taps:
+            src = rows[i]
+            for c in range(W * 4):
+                acc[c] += src[c] * wt
+        o = Y * W * 4
+        for X in range(W):
+            r, g, b, a = acc[4 * X:4 * X + 4]
+            j = o + 4 * X
+            if a > 0:
+                out[j] = min(255, round(r / a))
+                out[j + 1] = min(255, round(g / a))
+                out[j + 2] = min(255, round(b / a))
+            out[j + 3] = min(255, round(a))
+    return W, H, out
+
+
+def write_webp(path, w, h, px, max_side=WEB_MAX, lossless=False):
+    """Shrink and save as WebP through ffmpeg (alpha is always stored losslessly)."""
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        sys.exit("ffmpeg not found on PATH (needed for the WebP game copy)")
+    W, H, small = shrink(w, h, px, max_side)
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_png = Path(tmp) / "web.png"
+        write_png(tmp_png, W, H, small)
+        codec = ["-lossless", "1"] if lossless else ["-lossless", "0", "-quality", str(WEB_QUALITY), "-pix_fmt", "yuva420p"]
+        subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i", str(tmp_png),
+                        "-c:v", "libwebp", *codec, "-compression_level", "6", str(path)], check=True)
+    return W, H
+
+
 if __name__ == "__main__":
     mode = sys.argv[1]
     if mode == "stats":
@@ -280,13 +368,44 @@ if __name__ == "__main__":
     elif mode == "clean":
         w, h, px = read_png(sys.argv[2])
         write_png(sys.argv[3], w, h, clean(w, h, px))
+    elif mode == "web":
+        side = int(sys.argv[4]) if len(sys.argv) > 4 else WEB_MAX
+        lossless = "lossless" in sys.argv[5:]
+        rgba = None
+        if Path(sys.argv[2]).suffix.lower() == ".png":
+            try:
+                rgba = read_png(sys.argv[2])
+            except AssertionError:
+                rgba = None  # opaque RGB PNG: handled like a JPEG below
+        if rgba:
+            w, h, px = rgba
+            W, H = write_webp(sys.argv[3], w, h, px, side, lossless=lossless)
+            print(f"{sys.argv[3]}: {W}x{H}")
+        else:
+            # Opaque sources (JPEG, RGB PNG): no alpha to premultiply, so ffmpeg scales directly.
+            ffmpeg = shutil.which("ffmpeg") or sys.exit("ffmpeg not found on PATH")
+            fit = (f"scale='if(gt(iw,ih),min(iw,{side}),-2)':'if(gt(iw,ih),-2,min(ih,{side}))':flags=area"
+                   if side > 0 else "null")
+            codec = ["-lossless", "1"] if lossless else ["-lossless", "0", "-quality", str(WEB_QUALITY)]
+            subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i", sys.argv[2], "-vf", fit,
+                            "-c:v", "libwebp", *codec, "-compression_level", "6", sys.argv[3]], check=True)
+            print(f"{sys.argv[3]}: written")
     elif mode == "add":
-        import shutil
         src = Path(sys.argv[2])
-        name = sys.argv[3] if len(sys.argv) > 3 else src.name
+        name = Path(sys.argv[3] if len(sys.argv) > 3 else src.name).with_suffix(".png").name
         backup = Path("art-backup/originals") / name
         backup.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src, backup)
         w, h, px = read_png(backup)
-        write_png(Path("public/cards") / name, w, h, clean(w, h, px))
-        print(f"{name}: original kept in {backup}, cleaned copy in public/cards/{name}")
+        cleaned = clean(w, h, px)
+        # Edge-following anti-aliasing, "Forte" (approved 2026-12-02). Needs numpy.
+        sys.path.insert(0, str(Path(__file__).parent))
+        import aa_art
+        cleaned = aa_art.antialias_bytes(w, h, cleaned, aa_art.CARD_LENGTH)
+        full = Path("art-backup/fullsize") / name
+        full.parent.mkdir(parents=True, exist_ok=True)
+        write_png(full, w, h, cleaned)
+        web = Path("public/cards") / Path(name).with_suffix(".webp").name
+        write_webp(web, w, h, cleaned)
+        print(f"{name}: original kept in {backup}, cleaned full size in {full}, game copy {web}"
+              f' (set "image": "{web.name}")')

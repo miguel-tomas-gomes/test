@@ -1,19 +1,22 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { PARCHMENT_BUTTON } from './buttonStyles';
+import { PlateButton } from './Buttons';
 import { Card } from './Card';
 import { cardName, getCard } from '../lib/cards';
 import { music } from '../lib/music';
 import { isHero } from '../lib/packs';
+import { useImagesReady } from '../lib/preload';
 import { sfx } from '../lib/sound';
 
-const PACK = `${import.meta.env.BASE_URL}cards/pacote.png`;
+const PACK = `${import.meta.env.BASE_URL}cards/pacote.webp`;
 
-/** Where the pack tears (% of its height). */
-const TEAR_Y = 22;
-/** The pack's left and right outline at the tear height (% of its width, measured on pacote.png). */
-const EDGE_L = 5.4;
-const EDGE_R = 93.5;
+/** The pack art's width / height (pacote.webp, 2026-12-07 export cropped to the pack: 562x1024). */
+export const PACK_ASPECT = 562 / 1024;
+/** Where the pack tears (% of its height): just under the top crimp. */
+const TEAR_Y = 9;
+/** The pack's left and right outline at the tear height (% of its width, measured on pacote.webp). */
+const EDGE_L = 1.8;
+const EDGE_R = 97.5;
 /** The dotted guide stays this far inside the outline. */
 const DOT_INSET = 4;
 /** How far the torn flap peels up by the time the tear reaches the far side (degrees). */
@@ -87,15 +90,14 @@ interface Slot {
 
 /**
  * Where the turned cards lie: as big as the screen allows, in one row on wide screens or in
- * 2-3 rows on narrow ones (whichever gives clearly bigger cards). Pixels, relative to the pack.
+ * 2-3 rows on narrow ones (whichever gives clearly bigger cards), between `top` and `bottom`
+ * (viewport pixels). Pixels, relative to the pack.
  */
-function revealSlots(n: number, pack: HTMLElement, header: HTMLElement): Slot[] {
+function revealSlots(n: number, pack: HTMLElement, top: number, bottom: number): Slot[] {
   const vw = window.innerWidth;
-  const vh = window.innerHeight;
   const p = pack.getBoundingClientRect();
-  const top = header.getBoundingClientRect().bottom + 12;
   const availW = Math.min(vw - 32, 1500);
-  const availH = Math.max(120, vh - 32 - top);
+  const availH = Math.max(120, bottom - top);
   const gap = Math.max(10, Math.min(26, vw * 0.016));
   let best = { w: 0, rows: 1 };
   for (let rows = 1; rows <= 3; rows++) {
@@ -116,7 +118,16 @@ function revealSlots(n: number, pack: HTMLElement, header: HTMLElement): Slot[] 
   });
 }
 
-type Phase = 'sealed' | 'open' | 'reveal';
+export type PackPhase = 'sealed' | 'open' | 'reveal';
+type Phase = PackPhase;
+
+/** Pack placed inside another scene (the tavern counter) instead of its own full screen. */
+export interface EmbeddedPack {
+  /** Position and width of the pack box, in the scene's coordinates. */
+  packStyle: CSSProperties;
+  /** Where the turned cards may spread out (viewport pixels). */
+  area: () => { top: number; bottom: number };
+}
 
 interface Props {
   /** The cards inside, in reveal order. */
@@ -128,6 +139,10 @@ interface Props {
   onDone: () => void;
   /** Start the duel by itself this long after the last card is turned (starter pack only). */
   autoDoneMs?: number;
+  /** Draw only the pack and cards inside a parent scene (no background, title or prompt). */
+  embedded?: EmbeddedPack;
+  /** Told about every phase change (the scene shows its own hints). */
+  onPhase?: (phase: PackPhase, allTurned: boolean) => void;
 }
 
 /**
@@ -136,8 +151,11 @@ interface Props {
  * face-down cards rise out of the pouch and spread out; tap each one to turn it. A 4★/5★ card
  * flashes gold with a chime.
  */
-export function BoosterPackOpener({ cards, starter = false, doneLabel, onDone, autoDoneMs }: Props) {
+export function BoosterPackOpener({ cards, starter = false, doneLabel, onDone, autoDoneMs, embedded, onPhase }: Props) {
   const [phase, setPhase] = useState<Phase>('sealed');
+  // The cards sit inside the pack: they only mount once the pack art is decoded, so they never show
+  // through a pack that is still loading (user, 2026-12-08).
+  const packReady = useImagesReady([PACK]);
   const [progress, setProgress] = useState(0);
   /** +1 = tearing left to right, -1 = right to left. */
   const [dir, setDir] = useState<1 | -1>(1);
@@ -180,11 +198,20 @@ export function BoosterPackOpener({ cards, starter = false, doneLabel, onDone, a
 
   useLayoutEffect(() => {
     if (phase !== 'reveal') return;
-    const place = () => packRef.current && headerRef.current && setSlots(revealSlots(cards.length, packRef.current, headerRef.current));
+    const place = () => {
+      if (!packRef.current) return;
+      if (embedded) {
+        const { top, bottom } = embedded.area();
+        setSlots(revealSlots(cards.length, packRef.current, top, bottom));
+      } else if (headerRef.current) {
+        const top = headerRef.current.getBoundingClientRect().bottom + 12;
+        setSlots(revealSlots(cards.length, packRef.current, top, window.innerHeight - 32));
+      }
+    };
     place();
     window.addEventListener('resize', place);
     return () => window.removeEventListener('resize', place);
-  }, [phase, cards.length]);
+  }, [phase, cards.length, embedded]);
 
   const rip = () => {
     if (phaseRef.current !== 'sealed') return;
@@ -284,10 +311,15 @@ export function BoosterPackOpener({ cards, starter = false, doneLabel, onDone, a
     if (phase !== 'reveal' || flipped[i]) return;
     setFlipped((f) => f.map((v, j) => (j === i ? true : v)));
     sfx.deal();
-    if (isHero(getCard(cards[i]))) later(180, () => sfx.chime());
+    // 4★ and 5★ cards get the deep hum (user, 2026-12-01); lower ranks turn over silently.
+    const card = getCard(cards[i]);
+    if (isHero(card)) later(180, () => sfx.rare(card.stars));
   };
 
   const allTurned = flipped.every(Boolean);
+  const onPhaseRef = useRef(onPhase);
+  onPhaseRef.current = onPhase;
+  useEffect(() => onPhaseRef.current?.(phase, allTurned), [phase, allTurned]);
   useEffect(() => {
     if (!allTurned || !autoDoneMs) return;
     const t = window.setTimeout(onDone, autoDoneMs);
@@ -310,17 +342,35 @@ export function BoosterPackOpener({ cards, starter = false, doneLabel, onDone, a
   const crimpImg = <img src={PACK} alt="" draggable={false} className="absolute inset-0 h-full w-full" style={{ clipPath: tear.crimp }} />;
 
   return (
-    <div className="tabletop fixed inset-0 flex select-none flex-col items-center justify-center gap-[min(4vh,2rem)] overflow-hidden px-4 pb-12">
-      <div ref={headerRef} className="flex flex-col items-center gap-1">
-        <h1 className="stat text-center font-serif text-[clamp(1.5rem,4.5vw,2.4rem)] font-extrabold uppercase tracking-[0.08em] text-[#f1e4c6]">
-          {starter ? 'O teu primeiro pacote' : 'Pacote de cartas'}
-        </h1>
-        <Prompt phase={phase} allTurned={allTurned} doneLabel={doneLabel} onDone={onDone} />
-      </div>
+    <div
+      className={
+        embedded
+          ? 'pointer-events-none absolute inset-0 select-none'
+          : 'tabletop fixed inset-0 flex select-none flex-col items-center justify-center gap-[min(4vh,2rem)] overflow-hidden px-4 pb-12'
+      }
+    >
+      {embedded ? (
+        // Inside a scene: the room dims behind the cards while they're turned.
+        <motion.div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-black/60"
+          initial={false}
+          animate={{ opacity: phase === 'reveal' ? 1 : 0 }}
+          transition={{ duration: 0.5 }}
+        />
+      ) : (
+        <div ref={headerRef} className="flex flex-col items-center gap-1">
+          <h1 className="stat text-center font-serif text-[clamp(1.5rem,4.5vw,2.4rem)] font-extrabold uppercase tracking-[0.08em] text-[#f1e4c6]">
+            {starter ? 'O teu primeiro pacote' : 'Pacote de cartas'}
+          </h1>
+          <Prompt phase={phase} allTurned={allTurned} doneLabel={doneLabel} onDone={onDone} />
+        </div>
+      )}
 
       <div
         ref={packRef}
-        className="relative aspect-square w-[min(340px,78vw,52vh)] outline-none"
+        className={`outline-none ${embedded ? 'pointer-events-auto absolute' : 'relative w-[min(240px,50vw,29vh)]'}`}
+        style={{ aspectRatio: PACK_ASPECT, ...embedded?.packStyle }}
         role={torn ? undefined : 'button'}
         tabIndex={torn ? -1 : 0}
         aria-label={torn ? undefined : 'Rasgar o pacote'}
@@ -338,7 +388,7 @@ export function BoosterPackOpener({ cards, starter = false, doneLabel, onDone, a
         </motion.div>
 
         {/* Cards: start hidden inside the pouch, rise out of the torn top, then spread out. */}
-        {cards.map((id, i) => {
+        {packReady && cards.map((id, i) => {
           const card = getCard(id);
           const hero = isHero(card) && flipped[i];
           const off = i - (cards.length - 1) / 2;
@@ -493,17 +543,16 @@ function Prompt({ phase, allTurned, doneLabel, onDone }: { phase: Phase; allTurn
             </motion.p>
           )}
           {allTurned && (
-            <motion.button
+            <PlateButton
               key="done"
-              type="button"
               onClick={onDone}
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.5 }}
-              className={`${PARCHMENT_BUTTON} px-6 py-2.5 text-sm`}
+              className="min-h-11 px-7 py-3 text-sm"
             >
               {doneLabel}
-            </motion.button>
+            </PlateButton>
           )}
         </AnimatePresence>
     </div>

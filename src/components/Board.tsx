@@ -3,6 +3,8 @@ import { motion } from 'framer-motion';
 import { getCard } from '../lib/cards';
 import type { CardDef, Cell } from '../types';
 import { Card, type FlipCue } from './Card';
+import { MinedTile, MineMedallion } from './MineMark';
+import { minedStats } from '../lib/rules';
 
 interface BoardProps {
   cells: Cell[];
@@ -16,7 +18,12 @@ interface BoardProps {
   focusCell?: number | null;
   /** Card that was dropped by drag: it appears in place instead of flying in from the hand. */
   instantUid?: string | null;
+  /** Mined tiles (Braga): marked, and a card on one shows its sides 1 lower with a medallion. */
+  mines?: readonly number[];
 }
+
+/** A card as it counts on a tile: lowered on a mined one. */
+const onTile = (card: CardDef, mined: boolean): CardDef => (mined ? { ...card, stats: minedStats(card.stats) } : card);
 
 /** Placement snap: drops in slightly enlarged and settles with a crisp spring. */
 const SNAP = { type: 'spring', stiffness: 620, damping: 26, mass: 0.7 } as const;
@@ -25,15 +32,18 @@ const SNAP = { type: 'spring', stiffness: 620, damping: 26, mass: 0.7 } as const
  * Open 3x3 grid on the velvet: thin brushed-gold lines, filigree at the outer corners,
  * no tile boxes. Cards sit inside each slot with a small margin so the lines stay visible.
  */
-export function Board({ cells, flips, canPlace, preview, onPlace, focusCell = null, instantUid = null }: BoardProps) {
+export function Board({ cells, flips, canPlace, preview, onPlace, focusCell = null, instantUid = null, mines = [] }: BoardProps) {
   const [hover, setHover] = useState<number | null>(null);
 
   return (
     <div data-board className="relative">
       <GridLines />
       <div className="relative grid grid-cols-[repeat(3,var(--c))]">
-        {cells.map((cell, i) => (
+        {cells.map((cell, i) => {
+          const mined = mines.includes(i);
+          return (
           <div key={i} data-drop-cell={i} className="relative aspect-[9/10]">
+            {mined && !cell && <MinedTile />}
             {focusCell === i && (
               <div aria-hidden="true" className="pointer-events-none absolute inset-[2%] z-20 outline-2 outline-offset-0 outline-[#fde047]" />
             )}
@@ -46,8 +56,10 @@ export function Board({ cells, flips, canPlace, preview, onPlace, focusCell = nu
                   transition={{ layout: { duration: 0.28, ease: 'easeOut' } }}
                 >
                   <motion.div initial={{ scale: 1.18 }} animate={{ scale: 1 }} transition={SNAP}>
-                    <Card card={getCard(cell.cardId)} owner={cell.owner} flip={flips[i] ?? null} />
+                    <Card card={onTile(getCard(cell.cardId), mined)} owner={cell.owner} flip={flips[i] ?? null} />
                   </motion.div>
+                  {/* A card on a mine wears the "−1" medallion on its top-right corner. */}
+                  {mined && <MineMedallion style={{ right: '-5%', top: '-4%', width: '20%', zIndex: 5 }} />}
                 </motion.div>
               ) : (
                 <button
@@ -65,14 +77,15 @@ export function Board({ cells, flips, canPlace, preview, onPlace, focusCell = nu
                 >
                   {canPlace && preview && (hover === i || focusCell === i) && (
                     <div className="pointer-events-none absolute inset-0 opacity-50">
-                      <Card card={preview} owner="blue" />
+                      <Card card={onTile(preview, mined)} owner="blue" />
                     </div>
                   )}
                 </button>
               )}
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
