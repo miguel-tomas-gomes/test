@@ -76,8 +76,8 @@ export const BRAGANCA_PRIZE = 'careto';
 export const STARTER_LEGEND = 'adamastor';
 
 /**
- * The first pack (academy intro; was Bragança). Starter pack: three random 1★ cards, then two
- * guaranteed rares: a random 4★ and, last, the Adamastor (user, 2026-12-07; revealed rising).
+ * The first pack (academy intro; was Bragança). Starter pack: one random 1★ card, two random 3★
+ * (user, 2026-12-08: "two medium cards"), then a random 4★ and, last, the Adamastor (revealed rising).
  * Inês: the four WEAKEST 1★ cards plus the Careto de Podence (8★), so the first duel is an easy
  * win (user, 2026-12-01). No art is shared between the two hands, and the starter never holds the
  * Careto.
@@ -85,7 +85,11 @@ export const STARTER_LEGEND = 'adamastor';
 export function bragancaDecks(): { starter: string[]; ines: string[] } {
   const used = new Set<string>([art(getCard(BRAGANCA_PRIZE)), art(getCard(STARTER_LEGEND))]);
   const ines = [...weakest(4, used), BRAGANCA_PRIZE];
-  const starter = [draw([1], used), draw([1], used), draw([1], used), draw([4], used), STARTER_LEGEND];
+  // The 3★ draws never hand out Jorge's prize (Esfera Armilar) before he does. Added after Inês's
+  // pick so her hand is unchanged.
+  used.add(art(getCard(AULA_PRIZE)));
+  // One 1★, two medium 3★ cards (user, 2026-12-08; were two more 1★), the random 4★, the Adamastor.
+  const starter = [draw([1], used), draw([3], used), draw([3], used), draw([4], used), STARTER_LEGEND];
   return { starter, ines };
 }
 

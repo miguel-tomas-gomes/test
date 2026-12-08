@@ -7,15 +7,22 @@ import { sfx } from '../lib/sound';
  * keyboard works too and lights the key). "Teclado": a plain text field (raises a phone's keyboard).
  * The first letter of each word is a capital on its own; "Aa" flips the case of the next letter only.
  */
-const ROWS = ['ABCDEFGHIJKLM', 'NOPQRSTUVWXYZ', 'ÁÀÂÃÇÉÊÍÓÔÕÚ-'];
+/** Plain A-Z only, laid out QWERTY (user, 2026-12-08: the accent row cluttered the board; then
+    "make it qwerty"). A physical keyboard can still type accented letters. The grid counts in
+    HALF keys (COLS = 20 = 10 keys), so the rows can be staggered like a real keyboard. */
+const ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+const ROW_SHIFT = [0, 1, 3];
+const COLS = 20;
+/** Letter rows + the control row (Aa / Espaço / Apagar / Confirmar). */
+const ROW_COUNT = ROWS.length + 1;
 type Key =
-  | { t: 'ch'; c: string; span: 1; row: number; col: number }
+  | { t: 'ch'; c: string; span: 2; row: number; col: number }
   | { t: 'case' | 'space' | 'back' | 'ok'; span: number; row: number; col: number };
 const KEYS: Key[] = (() => {
-  const out: Key[] = [...ROWS.join('')].map((c, i) => ({ t: 'ch' as const, c, span: 1 as const, row: Math.floor(i / 13), col: i % 13 }));
+  const out: Key[] = ROWS.flatMap((r, row) => [...r].map((c, i) => ({ t: 'ch' as const, c, span: 2 as const, row, col: ROW_SHIFT[row] + 2 * i })));
   let col = 0;
-  for (const [t, span] of [['case', 2], ['space', 4], ['back', 3], ['ok', 4]] as const) {
-    out.push({ t, span, row: 3, col });
+  for (const [t, span] of [['case', 3], ['space', 8], ['back', 4], ['ok', 5]] as const) {
+    out.push({ t, span, row: ROWS.length, col });
     col += span;
   }
   return out;
@@ -101,7 +108,7 @@ export function NameBoard({
     if (cur < 0) return setCur(0);
     if (dx) return setCur((cur + dx + KEYS.length) % KEYS.length);
     const k = KEYS[cur];
-    const row = (k.row + dy + 4) % 4;
+    const row = (k.row + dy + ROW_COUNT) % ROW_COUNT;
     const mid = k.col + k.span / 2;
     let best = cur;
     let bestD = Infinity;
@@ -201,7 +208,7 @@ export function NameBoard({
         <>
           <p className="sr-only" aria-live="polite">{value}</p>
           <Slots name={value} max={max} />
-          <div className="grid grid-cols-[repeat(13,1fr)] gap-x-[clamp(4px,1dvh,8px)] gap-y-[clamp(5px,1.3dvh,9px)]" onPointerLeave={() => setCur(-1)}>
+          <div className="grid gap-x-[clamp(4px,1dvh,8px)] gap-y-[clamp(5px,1.3dvh,9px)]" onPointerLeave={() => setCur(-1)} style={{ gridTemplateColumns: `repeat(${COLS}, 1fr)` }}>
             {KEYS.map((k, i) => (
               <button
                 key={i}
@@ -212,7 +219,7 @@ export function NameBoard({
                 data-current={i === cur || undefined}
                 data-hit={i === hit || undefined}
                 data-on={(k.t === 'case' && flip) || undefined}
-                style={{ gridColumn: `span ${k.span}` }}
+                style={{ gridColumn: `${k.col + 1} / span ${k.span}`, gridRow: k.row + 1 }}
                 disabled={disabled(k)}
                 aria-label={k.t === 'case' ? 'Maiúscula / minúscula' : undefined}
                 onPointerEnter={(e) => {

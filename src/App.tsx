@@ -74,12 +74,11 @@ function Game({ loaded, onNewGame }: { loaded: SavedGame | null; onNewGame: () =
     return loaded.save.hasCompletedIntro ? 'challenge' : null;
   });
   const [duel, setDuel] = useState(0);
-  /** Jorge has dismissed the first class (not saved: a game saved after the class resumes in the Aula, where he dismisses it). */
-  const [dismissed, setDismissed] = useState(false);
   const [antonio, setAntonio] = useState<Antonio>(() => {
     const met = loaded?.progress.braga.metAntonio ?? false;
     const bacalhau = loaded?.progress.braga.bacalhau ?? false;
-    return { step: met ? 'voltaste' : 'chegada', mines: [], hand: [], met, bacalhau, firstClass: !met };
+    // The class always runs in full, a loaded save included (user, 2026-12-08).
+    return { step: 'chegada', mines: [], hand: [], met, bacalhau, firstClass: true };
   });
 
   const inesHand = useMemo(
@@ -173,7 +172,7 @@ function Game({ loaded, onNewGame }: { loaded: SavedGame | null; onNewGame: () =
         ines={inesHand}
         onClaim={claimPrize}
         onAula={() => {
-          setAntonio((a) => ({ ...a, step: a.met ? 'voltaste' : 'chegada', met: true, firstClass: !a.met }));
+          setAntonio((a) => ({ ...a, step: 'chegada', met: true, firstClass: true }));
           setScreen('aula');
         }}
       />
@@ -203,13 +202,8 @@ function Game({ loaded, onNewGame }: { loaded: SavedGame | null; onNewGame: () =
         name={playerName}
         onClaim={claimBacalhau}
         bacalhau={antonio.bacalhau}
-        firstClass={antonio.firstClass}
         onDuel={antonioDuel}
-        endOfClass={!antonio.firstClass && !dismissed}
-        onDismiss={() => {
-          setDismissed(true);
-          setScreen('hall');
-        }}
+        onDismiss={() => setScreen('hall')}
       />
     );
   } else if (screen === 'hall') {
@@ -242,7 +236,7 @@ function Game({ loaded, onNewGame }: { loaded: SavedGame | null; onNewGame: () =
       <RotateGate />
       {body}
       {/* Outside duels the cogwheel sits alone in the top-right corner (the duel puts it in its HUD). */}
-      {!inDuel && <div className="fixed right-3 top-3 z-40">{options()}</div>}
+      {!inDuel && <div className="opt-cog fixed right-3 top-3 z-40">{options()}</div>}
     </>
   );
 }

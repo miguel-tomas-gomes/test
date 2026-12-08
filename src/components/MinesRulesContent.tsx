@@ -13,16 +13,15 @@ import { jumpScale, useCaptureFlip } from './RulesContent';
  */
 export function MinesRulesContent({ phase, redFirst = false }: { phase: 0 | 1 | 2; redFirst?: boolean }) {
   return (
-    <div className="grid grid-cols-[1fr_minmax(0,46%)] items-center gap-[clamp(14px,3vw,32px)]">
+    <div className="grid grid-cols-[1fr_minmax(0,46%)] items-center [@media(max-height:540px)]:grid-cols-[1fr_minmax(0,34%)] gap-[clamp(14px,3vw,32px)]">
       <div>
         <p className={TEXT}>
           <MiniBoard />
-          Há quem jogue com casas <span className={MINED}>minadas</span>: algumas casas do tabuleiro têm a marca{' '}
-          <b className={MINED}>−1</b>.
+          Por vezes, algumas casas do tabuleiro têm a marca <b className={MINED}>−1</b>.
         </p>
         <p className={TEXT}>
-          Uma carta pousada numa casa minada perde <b className={MINED}>1 ponto</b> em todos os lados (nunca fica abaixo de 1),
-          tanto a atacar como a defender.
+          Uma carta pousada numa casa <span className={MINED}>minada</span> perde <b className={MINED}>1 ponto</b> em todos
+          os lados, tanto a atacar como a defender.
         </p>
         <p className={TEXT}>
           No exemplo, a tua carta está numa mina: o seu <b className={HIGHLIGHT}>7</b> vale só <b className={HIGHLIGHT}>6</b>,
@@ -36,7 +35,7 @@ export function MinesRulesContent({ phase, redFirst = false }: { phase: 0 | 1 | 
 }
 
 const TEXT =
-  'mb-[0.6em] font-sans text-[clamp(0.78rem,2.5dvh,1.08rem)] font-medium leading-[1.45] text-parchment-text last:mb-0 [@media(max-height:540px)]:mb-[0.4em] [@media(max-height:540px)]:leading-[1.35]';
+  'mb-[0.6em] font-sans text-[clamp(0.78rem,2.5dvh,1.08rem)] font-medium leading-[1.45] text-parchment-text last:mb-0 [@media(max-height:540px)]:mb-[0.4em] [@media(max-height:540px)]:text-[0.74rem] [@media(max-height:540px)]:leading-[1.35]';
 const HIGHLIGHT = 'font-serif font-extrabold text-[#f6c41c]';
 const MINED = 'font-semibold text-[#e3b9a6]';
 

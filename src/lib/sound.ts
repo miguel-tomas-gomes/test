@@ -472,13 +472,20 @@ function playEnding(ending: Ending): void {
 }
 
 /** The class bell's melody (Hz): E5 C5 D5 G4 | G4 D5 E5 C5, a beat of 0.68 s. */
-const CLASS_BELL = [
-  [659.3, 523.3, 587.3, 392],
-  [392, 587.3, 659.3, 523.3],
+/** First phrase of the school chime: E C D G. */
+const CLASS_BELL = [659.3, 523.3, 587.3, 392];
+const CLASS_BELL_GAP = 1.1;
+/** From the call to the last note's strike: 3 gaps. */
+const CLASS_BELL_LAST_MS = Math.round((0.05 + 3 * CLASS_BELL_GAP) * 1000);
+/**
+ * Cast-bell partials relative to the strike note: [ratio, amplitude, decay s]. Hum, prime, minor
+ * tierce, quint, nominal, superquint, octave nominal, upper partial. Each sounds as a slightly
+ * detuned pair so the bell shimmers.
+ */
+const CAST_BELL: [number, number, number][] = [
+  [0.25, 0.55, 5], [0.5, 0.6, 3.6], [0.6, 0.45, 2.6], [0.75, 0.25, 2],
+  [1, 1, 2.4], [1.5, 0.3, 1.2], [2, 0.18, 0.8], [2.66, 0.08, 0.5],
 ];
-const CLASS_BELL_BEAT = 0.68;
-/** From the call to the last note's strike: 3 beats + 2 (held) + 3 beats = 8 beats. */
-const CLASS_BELL_LAST_MS = Math.round((0.05 + 8 * CLASS_BELL_BEAT) * 1000);
 
 /** Pitch of the academy door (user picked "Pneumático" ×1.6, no landing thud; 2026-12-07). */
 const DOOR_PITCH = 1.6;
@@ -554,6 +561,63 @@ export const sfx = {
     servo.stop(e + 0.05);
 
     window.setTimeout(() => bus.disconnect(), (e - c.currentTime + 0.5) * 1000);
+  },
+
+  /**
+   * Card reader accepting the access card ("A Duplo", art-preview/cartao.html, user 2026-12-08): two
+   * short rising notes (G6 70 ms, C7 90 ms, 100 ms apart), each a soft square through a low-pass plus
+   * a quiet sine an octave up, with a short 90 ms echo. Starts `delay` s from now.
+   */
+  cardBeep(delay = 0) {
+    const c = audio();
+    if (!c || !out) return;
+    const bus = c.createGain();
+    bus.gain.value = 1;
+    bus.connect(out);
+    const echo = c.createDelay();
+    echo.delayTime.value = 0.09;
+    const fb = c.createGain();
+    fb.gain.value = 0.18;
+    bus.connect(echo);
+    echo.connect(fb);
+    fb.connect(out);
+    const t0 = c.currentTime + delay;
+    const blip = (t: number, f: number, len: number) => {
+      const level = 0.05;
+      const g = c.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(level, t + 0.004);
+      g.gain.linearRampToValueAtTime(level * 0.8, t + len - 0.015);
+      g.gain.linearRampToValueAtTime(0, t + len);
+      g.connect(bus);
+      const lp = c.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = f * 2.2;
+      lp.Q.value = 0.7;
+      lp.connect(g);
+      const sq = c.createOscillator();
+      sq.type = 'square';
+      sq.frequency.value = f;
+      sq.connect(lp);
+      sq.start(t);
+      sq.stop(t + len + 0.05);
+      const g2 = c.createGain();
+      g2.gain.setValueAtTime(0, t);
+      g2.gain.linearRampToValueAtTime(level * 0.6, t + 0.004);
+      g2.gain.linearRampToValueAtTime(0, t + len);
+      g2.connect(bus);
+      const sn = c.createOscillator();
+      sn.frequency.value = f * 2;
+      sn.connect(g2);
+      sn.start(t);
+      sn.stop(t + len + 0.05);
+    };
+    blip(t0, 1568, 0.07);
+    blip(t0 + 0.1, 2093, 0.09);
+    window.setTimeout(() => {
+      bus.disconnect();
+      fb.disconnect();
+    }, (delay + 1) * 1000);
   },
 
   /** Crisp card-edge cursor tick (foley). */
@@ -745,10 +809,11 @@ export const sfx = {
   },
 
   /**
-   * The class bell (user picked "F" on sound-preview/sino.html, first 8 notes only; 2026-12-08): a
-   * vibraphone-like bell playing the traditional public-domain school chime E C D G, G D E C at
-   * 0.68 s a beat, the last note of each phrase held two beats, with a small-room echo. Returns the
-   * time in ms from now to the last note's strike.
+   * The class bell (user picked "R4" on sound-preview/sino-real.html, 2026-12-08; replaces the
+   * 8-note vibraphone "F"): a real cast bell striking the first phrase of the traditional
+   * public-domain school chime, E C D G, 1.1 s apart, each strike ringing over the next in a large
+   * hall (4 s echo); the last strike rings 1.4x longer. Returns the time in ms from now to the last
+   * note's strike.
    */
   classBell(): number {
     const c = audio();
@@ -756,43 +821,62 @@ export const sfx = {
     const bus = c.createGain();
     bus.gain.value = 0.8;
     bus.connect(out);
-    const verb = c.createConvolver();
-    const len = Math.floor(c.sampleRate * 1.6);
+    const hall = c.createConvolver();
+    const len = Math.floor(c.sampleRate * 4);
     const ir = c.createBuffer(2, len, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) {
       const d = ir.getChannelData(ch);
-      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4);
     }
-    verb.buffer = ir;
+    hall.buffer = ir;
     const wet = c.createGain();
-    wet.gain.value = 0.22;
-    verb.connect(wet).connect(bus);
-    const partials: [number, number][] = [[1, 1], [2, 0.18], [4, 0.22], [10, 0.04]];
-    let t = c.currentTime + 0.05;
-    for (const phrase of CLASS_BELL) {
-      phrase.forEach((f, i) => {
-        const held = i === 3;
-        const decay = held ? 3 : 2.2;
-        const g = c.createGain();
-        g.gain.value = 0.085;
-        g.connect(bus);
-        g.connect(verb);
-        for (const [ratio, amp] of partials) {
+    wet.gain.value = 0.35;
+    hall.connect(wet).connect(bus);
+    const bell = c.createGain();
+    const dry = c.createGain();
+    dry.gain.value = 0.8;
+    const send = c.createGain();
+    send.gain.value = 1.4;
+    bell.connect(dry).connect(bus);
+    bell.connect(send).connect(hall);
+
+    const t0 = c.currentTime + 0.05;
+    let end = t0;
+    CLASS_BELL.forEach((f, i) => {
+      const t = t0 + i * CLASS_BELL_GAP;
+      const ringLen = 1.8 * (i === CLASS_BELL.length - 1 ? 1.4 : 1);
+      const g = c.createGain();
+      g.gain.value = 0.08;
+      g.connect(bell);
+      for (const [ratio, amp, decay] of CAST_BELL) {
+        for (const det of [0, 0.9 + ratio * 1.3]) {
           const o = c.createOscillator();
-          o.frequency.value = f * ratio;
+          o.frequency.value = f * ratio + det;
           const e = c.createGain();
-          const d = decay / Math.sqrt(ratio);
+          const d = decay * ringLen;
           e.gain.setValueAtTime(0, t);
-          e.gain.linearRampToValueAtTime(amp, t + 0.004);
+          e.gain.linearRampToValueAtTime(amp * 0.5, t + 0.003);
           e.gain.exponentialRampToValueAtTime(0.0001, t + d);
           o.connect(e).connect(g);
           o.start(t);
           o.stop(t + d + 0.05);
+          end = Math.max(end, t + d);
         }
-        t += CLASS_BELL_BEAT * (held ? 2 : 1);
-      });
-    }
-    window.setTimeout(() => bus.disconnect(), (t - c.currentTime + 4) * 1000);
+      }
+      // The clapper's strike: a short bandpassed click.
+      const n = c.createBufferSource();
+      n.buffer = noiseBuffer(c, 0.01);
+      const bp = c.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 3800;
+      bp.Q.value = 1.5;
+      const ng = c.createGain();
+      ng.gain.setValueAtTime(0.25, t);
+      ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.01);
+      n.connect(bp).connect(ng).connect(g);
+      n.start(t);
+    });
+    window.setTimeout(() => bus.disconnect(), (end - c.currentTime + 4.5) * 1000);
     return CLASS_BELL_LAST_MS;
   },
 

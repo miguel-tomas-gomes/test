@@ -12,7 +12,7 @@ export const RULES_LINES = [
   'Olha o exemplo: o teu 8 é maior do que o meu 3, por isso a minha carta passa a ser tua. Mas cuidado, que eu também te posso roubar cartas!',
 ] as const;
 
-const TEXT = 'mb-[0.6em] font-sans text-[clamp(0.78rem,2.5dvh,1.08rem)] font-medium leading-[1.45] text-parchment-text last:mb-0 [@media(max-height:540px)]:mb-[0.4em] [@media(max-height:540px)]:leading-[1.35]';
+const TEXT = 'mb-[0.6em] font-sans text-[clamp(0.78rem,2.5dvh,1.08rem)] font-medium leading-[1.45] text-parchment-text last:mb-0 [@media(max-height:540px)]:mb-[0.4em] [@media(max-height:540px)]:text-[0.74rem] [@media(max-height:540px)]:leading-[1.35]';
 const HIGHLIGHT = 'font-serif font-extrabold text-[#f6c41c]';
 
 /**
@@ -22,19 +22,18 @@ const HIGHLIGHT = 'font-serif font-extrabold text-[#f6c41c]';
  */
 export function RulesContent({ captured = false }: { captured?: boolean }) {
   return (
-    <div className="grid grid-cols-[1fr_minmax(0,46%)] items-center gap-[clamp(14px,3vw,32px)]">
+    <div className="grid grid-cols-[1fr_minmax(0,46%)] items-center [@media(max-height:540px)]:grid-cols-[1fr_minmax(0,34%)] gap-[clamp(14px,3vw,32px)]">
       <div>
         <p className={TEXT}>
           <MiniBoard />
-          Jogamos à vez num tabuleiro com nove casas. Quando pousas uma carta numa casa, comparam-se apenas os números dos
-          lados que se tocam.
+          Jogamos à vez num tabuleiro com nove casas. Comparam-se apenas os números dos lados que se tocam.
         </p>
         <p className={TEXT}>
           Se o teu número for maior (como o <b className={HIGHLIGHT}>8</b> contra o <b className={HIGHLIGHT}>3</b>),
           conquistas a carta do adversário, que passa para a tua cor.
         </p>
         <p className={TEXT}>
-          <span className="font-semibold text-antique-gold">Cuidado!</span> Uma carta conquistada pode voltar a ser
+          <span className="font-semibold text-antique-gold">Cuidado!</span> Uma carta pode voltar a ser
           conquistada por outro lado.
         </p>
         <p className={TEXT}>Ganha quem tiver mais cartas da sua cor!</p>

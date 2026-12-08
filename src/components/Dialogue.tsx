@@ -288,6 +288,7 @@ export function DialogueBox({
   split = false,
   still = false,
   speakerIn,
+  fit = false,
 }: {
   speaker: string;
   children: ReactNode;
@@ -296,16 +297,36 @@ export function DialogueBox({
   split?: boolean;
   still?: boolean;
   speakerIn?: boolean;
+  /** A window above a scene's speech box: on short screens it ends above that box and scrolls. */
+  fit?: boolean;
 }) {
   const [ref, [w, h]] = useSize<HTMLDivElement>();
   const reduce = useReducedMotion();
   const sym = useContext(SymContext);
   const swipe = !split && !still && !reduce && !sym;
   const labelFs = sym ? LABEL_FS_SYM : LABEL_FS;
+  // A scene's speech box publishes where its top (name tab included) is, so a window above it can
+  // stop short of it on short phone screens (`fit`, index.css `.dlg-fit`).
+  const scene = still && !isWindow;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!scene || !el) return;
+    const root = document.documentElement;
+    const publish = () => root.style.setProperty('--speech-top', `${Math.round(el.getBoundingClientRect().top - parseFloat(getComputedStyle(el).marginTop))}px`);
+    publish();
+    const ro = new ResizeObserver(publish);
+    ro.observe(el);
+    window.addEventListener('resize', publish);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', publish);
+      root.style.removeProperty('--speech-top');
+    };
+  }, [scene, ref]);
   return (
     <motion.div
       ref={ref}
-      className="relative"
+      className={`relative ${fit ? 'dlg-fit' : ''}`}
       // Room above for the tab / plaque, so a scrolling parent never clips it.
       style={{ marginTop: `calc(${labelFs} * 1.5)`, filter: 'drop-shadow(0 3px 6px rgb(0 0 0 / 0.6))' }}
       initial={still ? false : swipe ? { opacity: 0, x: -60, skewX: -14 } : sym && !split ? { opacity: 0, y: 8 } : { opacity: split ? 1 : 0 }}
@@ -327,7 +348,7 @@ export function DialogueBox({
         // Speech boxes keep a taller minimum height (user, 2026-12-03: a bit taller fits more screens).
         // Speech boxes also get wider side padding (user, 2026-12-03).
         // Academy boxes: even side padding, wide enough to clear the corner rosettes.
-        className={`relative ${
+        className={`dlg-body relative ${sym && !isWindow ? 'dlg-speech' : ''} ${
           isWindow
             ? sym
               ? 'pb-[clamp(20px,4.6dvh,36px)] px-[clamp(30px,6.2dvh,46px)]'
@@ -411,6 +432,10 @@ function PennantShape({ w, h, sym }: { w: number; h: number; sym: boolean }) {
     </svg>
   );
 }
+
+/** Answers ignore picks for this long after they appear, and for this long after a pick. */
+const SETTLE_MS = 350;
+const PICK_GAP_MS = 700;
 
 /** How far each stacked pennant sits right of the one above it. */
 const STACK_STEP = 'clamp(10px,2.2dvh,16px)';
@@ -510,9 +535,19 @@ export function Choices({
 }) {
   const enabled = options.map((o, i) => (o.disabled ? -1 : i)).filter((i) => i >= 0);
   const [sel, setSel] = useState(enabled[0] ?? 0);
+  // No racing through the dialogue (user, 2026-12-08): answers take picks only once they have been
+  // up for SETTLE_MS, and one pick blocks the next for PICK_GAP_MS (double taps, mashed Enter).
+  const liveSince = useRef(live ? performance.now() : Infinity);
+  const lastPick = useRef(-Infinity);
+  useEffect(() => {
+    liveSince.current = live ? performance.now() : Infinity;
+  }, [live]);
   const pick = (i: number) => {
     const o = options[i];
     if (!live || !o || o.disabled) return;
+    const now = performance.now();
+    if (now - liveSince.current < SETTLE_MS || now - lastPick.current < PICK_GAP_MS) return;
+    lastPick.current = now;
     o.onPick?.();
   };
   const pickRef = useRef(pick);
@@ -553,6 +588,8 @@ export function Choices({
         sfx.hover();
       } else if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
+        // A held key auto-repeats: only a fresh press answers.
+        if (e.repeat) return;
         pickRef.current(selRef.current);
       }
     };
@@ -577,6 +614,26 @@ export function Choices({
   }, [sel, stack]);
   const last = options.length - 1;
   const sym = useContext(SymContext);
+  // Short (phone landscape) screens: the stacked answers sit INSIDE the speech box at its right end
+  // (index.css `.ans-inbox`), so the box reserves their width and height through these variables.
+  const inBox = stack && !anchor && sym;
+  useLayoutEffect(() => {
+    const el = groupRef.current;
+    const box = el?.parentElement;
+    if (!inBox || !el || !box) return;
+    const measure = () => {
+      box.style.setProperty('--ans-w', `${el.offsetWidth}px`);
+      box.style.setProperty('--ans-h', `${el.offsetHeight}px`);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      box.style.removeProperty('--ans-w');
+      box.style.removeProperty('--ans-h');
+    };
+  }, [inBox]);
 
   return (
     <div
@@ -588,7 +645,7 @@ export function Choices({
       // (wrapping only when the screen is too narrow) or, with `columns`, an even grid.
       className={`${
         stack
-          ? 'absolute bottom-[calc(100%+clamp(22px,5dvh,44px))] grid w-max gap-y-[clamp(9px,2.1dvh,17px)]'
+          ? `absolute bottom-[calc(100%+clamp(22px,5dvh,44px))] grid w-max gap-y-[clamp(9px,2.1dvh,17px)] ${inBox ? 'ans-inbox' : ''}`
           : columns
             ? 'mt-[clamp(6px,1.4dvh,12px)] grid gap-x-[clamp(10px,1.6vw,18px)] gap-y-[clamp(6px,1.2dvh,10px)]'
             : 'mt-[clamp(6px,1.4dvh,12px)] flex flex-row flex-wrap gap-x-[clamp(10px,1.8vw,20px)] gap-y-[8px]'

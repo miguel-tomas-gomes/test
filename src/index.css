@@ -197,6 +197,25 @@ button {
 .nb-mode svg { width: 1.3em; height: 1.3em; }
 .nb-mode[aria-pressed='true'] { color: var(--color-ink); background: linear-gradient(180deg, var(--color-parch), var(--color-parch-dark)); border-color: var(--color-gold-hi); }
 
+/* Phone landscape (short screens; user, 2026-12-08: "fix overall layout for mobile"). */
+@media (max-height: 540px) {
+  /* Answers go INSIDE the speech box at its right end (no room above it); the line keeps clear of
+     them (Choices publishes --ans-w / --ans-h on the box body). */
+  .ans-inbox { bottom: auto !important; top: calc(50% + 6px); translate: 0 -50%; right: clamp(12px, 2.2vw, 20px) !important; }
+  .dlg-speech {
+    padding-right: max(clamp(36px, 6.4dvh, 60px), calc(var(--ans-w, 0px) + 62px)) !important;
+    min-height: max(84px, calc(var(--ans-h, 0px) + 44px)) !important;
+  }
+  /* Tutorial windows end above the speech box and scroll inside. */
+  .dlg-fit { display: flex; flex-direction: column; max-height: calc(var(--speech-top, 100dvh) - 34px); }
+  .dlg-fit > .dlg-body { min-height: 0; padding-bottom: 14px !important; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--color-muted-gold) transparent; }
+}
+/* The Opções cog steps aside while a tutorial or name window is open (it sat on top of them). */
+@media (max-height: 540px), (max-width: 900px) {
+  html:has([data-hide-cog]) .opt-cog { opacity: 0; pointer-events: none; }
+}
+.opt-cog { transition: opacity 0.2s; }
+
 /* Card illustration: soft fades on the bottom (behind the name label) and side edges. */
 .card-art-img {
   -webkit-mask-image:

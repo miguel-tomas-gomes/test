@@ -38,11 +38,11 @@ const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.
 
 /**
  * A dialogue line that types out letter by letter with the talking voice (lib/speech.ts), while
- * the music dips. Clicking or tapping the line shows the rest at once. The untyped part is laid out
+ * the music dips. It can't be skipped (user, 2026-12-08). The untyped part is laid out
  * but invisible, so the box never changes size; screen readers get the whole line at once.
  * With reduced motion the line appears whole and silent. Typing waits until `ready` (e.g. the
- * screen's fade-in has finished). Enter or Space also shows the rest. `onDone` fires once the whole
- * line is shown (typed out or skipped), so a screen can hold back its answers until then.
+ * screen's fade-in has finished). `onDone` fires once the whole line is typed out, so a screen can
+ * hold back its answers until then.
  */
 export function TypedLine({
   text,
@@ -94,28 +94,10 @@ export function TypedLine({
     };
   }, [chars, beats, ready, silent]);
 
-  const typing = shown < chars.length;
-  const finish = () => {
-    if (!typing) return;
-    window.clearTimeout(timer.current);
-    setShown(chars.length);
-    music.dip(0);
-  };
-  const finishRef = useRef(finish);
-  finishRef.current = finish;
-
-  // Keyboard players skip the typing the same way a tap does.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter' && e.key !== ' ') return;
-      finishRef.current();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-
+  // No skipping (user, 2026-12-08): tapping or pressing Enter while a line types used to show it all
+  // at once, and fast tapping then raced through lines while characters were still swapping.
   return (
-    <span onPointerDown={finish} className={typing ? 'cursor-pointer' : undefined}>
+    <span>
       <span className="sr-only">{text}</span>
       <span aria-hidden>
         {chars.slice(0, shown).join('')}

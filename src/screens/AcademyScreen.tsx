@@ -7,9 +7,9 @@ import { RULES_LINES, RulesContent } from '../components/RulesContent';
 import { BRAGANCA_PRIZE } from '../lib/packs';
 import { CounterRow, PRIZE_ZOOM } from './TavernScreen';
 import { TypedLine } from '../components/TypedLine';
-import { sharedAudio } from '../lib/audioContext';
+import { PlateButton } from '../components/Buttons';
 import { music } from '../lib/music';
-import { isMuted, sfx } from '../lib/sound';
+import { sfx } from '../lib/sound';
 import { preloadImages, useImagesReady } from '../lib/preload';
 
 const BASE = import.meta.env.BASE_URL;
@@ -17,6 +17,8 @@ const ATRIO = `${BASE}locais/Atrio.webp`;
 const DOOR_FRAME = `${BASE}locais/portas/frame.webp`;
 const LEAF_L = `${BASE}locais/portas/leaf-l.webp`;
 const LEAF_R = `${BASE}locais/portas/leaf-r.webp`;
+/** The access card (Objeto-cartao, 1016x639) held up in front of the shut door. */
+const CARD = `${BASE}locais/Objeto-cartao.webp`;
 const INES = `${BASE}personagens/Ines-professora.webp`;
 
 /*
@@ -44,8 +46,24 @@ const SLIDE = 2200;
 const ZOOM = 1800;
 /** Latch clicks lead the slide by this much (part of the door sound). */
 const LATCH = 160;
-/** Waiting for a first tap (the browser blocks sound until then): the hint fades in after this. */
-const HINT_AFTER = 1500;
+/*
+ * Access card (approved on art-preview/cartao.html, user 2026-12-08): after the hold the card rises in
+ * front of the shut door and "Usar cartão" appears under it. The click (also the gesture the browser
+ * needs before it plays sound, so no "Toca para entrar" hint any more) presses the card forward, it
+ * hops and scoots off to the right ("Saltinho"), the reader beeps ("A Duplo") as it ends (user: the
+ * beep was too soon), then the doors open.
+ */
+/** Card width on screen, its centre (top %), and the gap to the button below it. */
+const CARD_W = 'min(44vw, 56dvh)';
+const CARD_Y = 46;
+const CARD_GAP = 'clamp(18px, 4dvh, 34px)';
+/** ms: card rise, then the button; after the click: hop out (beep at its end), doors (the beep's two
+    notes last ~190 ms). */
+const CARD_RISE = 600;
+const ASK_AFTER = 500;
+const HOP_AT = 200;
+const HOP = 700;
+const OPEN_AT = HOP_AT + HOP + 250;
 /** Átrio: the text box fades in, then Inês (seconds). */
 const BOX_IN_S = 0.5;
 const INES_IN_S = 0.4;
@@ -142,7 +160,7 @@ const ZOOM2 = 1600;
 /** The old tavern's "Bem-vindo a Bragança! Queres jogar um duelo de cartas?", now after the name. */
 const welcome = (name: string) => `Muito prazer, ${name}! Diz-me lá, sabes jogar com o baralho lusitano?`;
 /** Her question once the rules window is closed (same answers as the line it was opened from). */
-const AFTER_RULES = 'Agora já te sentes pronto para o duelo?';
+const AFTER_RULES = 'Pronto para um duelo?';
 
 /** The starter pack, held up in front of Inês's chest (below her face), its foot just behind the
     text box (pack art is 562x1024, so it is ~1.8x as tall as wide). */
@@ -226,21 +244,24 @@ function Entrance({ onInside }: { onInside: () => void }) {
   const leafL = useRef<HTMLImageElement>(null);
   const leafR = useRef<HTMLImageElement>(null);
   const black = useRef<HTMLDivElement>(null);
-  const [hint, setHint] = useState(false);
+  const card = useRef<HTMLImageElement>(null);
+  /** "Usar cartão" is showing. */
+  const [ask, setAsk] = useState(false);
+  const cardAction = useRef<() => void>(() => {});
   const doneRef = useRef(onInside);
   doneRef.current = onInside;
 
   useLayoutEffect(() => {
-    const els = [room, door, core, opening, leafL, leafR, black, shade].map((r) => r.current);
+    const els = [room, door, core, opening, leafL, leafR, black, shade, card].map((r) => r.current);
     if (els.some((e) => !e)) return;
-    const [roomEl, doorEl, coreEl, openEl, lEl, rEl, blackEl, shadeEl] = els as HTMLElement[];
+    const [roomEl, doorEl, coreEl, openEl, lEl, rEl, blackEl, shadeEl, cardEl] = els as HTMLElement[];
     const dim = (brightness: number) => `${(1 - brightness).toFixed(3)}`;
     placeRoom(roomEl);
     const anims: Animation[] = [];
     const timers: number[] = [];
     let cancelled = false;
     let started = false;
-    let unlisten = () => {};
+    let used = false;
 
     /** The Átrio while it sits behind the closed door: shrunk about the doorway, shifted so its eye
         level meets the door art's (limited so it always covers the screen), dimmed. */
@@ -279,8 +300,6 @@ function Entrance({ onInside }: { onInside: () => void }) {
     const open = () => {
       if (started || cancelled) return;
       started = true;
-      setHint(false);
-      unlisten();
       g = geometry();
       sfx.slideDoor(LATCH / 1000, SLIDE / 1000);
       const opt = (delay: number, duration: number, easing: string): KeyframeAnimationOptions => ({ delay, duration, easing, fill: 'forwards' });
@@ -308,9 +327,35 @@ function Entrance({ onInside }: { onInside: () => void }) {
       zoomDoor.onfinish = () => !cancelled && doneRef.current();
     };
 
-    // Fade in from black, hold on the closed door, then open. The browser keeps sound off until the
-    // first tap or key: then the doors wait for it (a hint shows), so the door sound is heard.
-    void preloadImages([ATRIO, LEAF_L, LEAF_R, DOOR_FRAME]).then(() => {
+    // "Usar cartão": the card is pressed forward (the reader beeps), drops away, then the doors open.
+    cardAction.current = () => {
+      if (used || started || cancelled) return;
+      used = true;
+      setAsk(false);
+      anims.push(cardEl.animate([{ transform: 'scale(1)' }, { transform: 'scale(.95)', offset: 0.4 }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out', fill: 'forwards' }));
+      // "Saltinho": a little hop up, then it scoots off to the right with one wobble.
+      const r = cardEl.getBoundingClientRect();
+      const off = innerWidth - r.left + 40;
+      const k = (x: number, y = 0, rot = 0, offset?: number): Keyframe => ({
+        transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${rot}deg)`,
+        ...(offset != null ? { offset } : {}),
+      });
+      anims.push(
+        cardEl.animate([k(0), k(0, -r.height * 0.12, -3, 0.22), k(r.width * 0.15, 0, 4, 0.45), k(off * 0.55, -6, -3, 0.72), k(off, 0, 5)], {
+          delay: HOP_AT,
+          duration: HOP,
+          easing: 'ease-in',
+          fill: 'forwards',
+        }),
+      );
+      // The reader beeps as the card leaves, then the doors open.
+      sfx.cardBeep((HOP_AT + HOP) / 1000);
+      timers.push(window.setTimeout(open, OPEN_AT));
+    };
+
+    // Fade in from black, hold on the closed door, then the card rises and waits for "Usar cartão"
+    // (that click is also the gesture the browser needs before it plays the door sound).
+    void preloadImages([ATRIO, LEAF_L, LEAF_R, DOOR_FRAME, CARD]).then(() => {
       if (cancelled) return;
       anims.push(blackEl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_IN, easing: 'ease-out', fill: 'forwards' }));
       // While the door stands shut (nothing moves): decode the Átrio's and Aula's art and the songs
@@ -324,21 +369,20 @@ function Entrance({ onInside }: { onInside: () => void }) {
       );
       timers.push(
         window.setTimeout(() => {
-          const locked = !isMuted() && sharedAudio()?.state !== 'running';
-          if (!locked) return open();
-          const go = () => open();
-          for (const type of ['pointerup', 'keydown']) window.addEventListener(type, go, true);
-          unlisten = () => {
-            for (const type of ['pointerup', 'keydown']) window.removeEventListener(type, go, true);
-          };
-          timers.push(window.setTimeout(() => !started && setHint(true), HINT_AFTER));
+          anims.push(
+            cardEl.animate([{ opacity: 0, transform: 'translateY(40px)' }, { opacity: 1, transform: 'translateY(0)' }], {
+              duration: CARD_RISE,
+              easing: 'cubic-bezier(.2,.8,.2,1)',
+              fill: 'forwards',
+            }),
+          );
+          timers.push(window.setTimeout(() => !used && setAsk(true), ASK_AFTER));
         }, FADE_IN + HOLD),
       );
     });
 
     return () => {
       cancelled = true;
-      unlisten();
       window.removeEventListener('resize', onResize);
       timers.forEach((t) => window.clearTimeout(t));
       anims.forEach((a) => a.cancel());
@@ -381,19 +425,32 @@ function Entrance({ onInside }: { onInside: () => void }) {
           }}
         />
       </div>
+      {/* The access card, centred in front of the door (hidden until it rises). */}
+      <div
+        className="pointer-events-none absolute left-1/2 z-20 -translate-x-1/2 -translate-y-1/2"
+        style={{ top: `${CARD_Y}%`, width: CARD_W, filter: 'drop-shadow(0 10px 14px rgb(0 0 0 / .6))' }}
+      >
+        <img ref={card} src={CARD} alt="Cartão de acesso" draggable={false} className="block w-full" style={{ opacity: 0 }} />
+      </div>
       <AnimatePresence>
-        {hint && (
-          <motion.p
-            key="hint"
-            className="pointer-events-none absolute bottom-[8dvh] left-1/2 z-20 -translate-x-1/2 whitespace-nowrap font-serif text-[clamp(0.8rem,2.4dvh,1.1rem)] font-bold uppercase tracking-[0.2em] text-parchment-text"
-            style={{ textShadow: '0 0 2px #000, 2px 2px 0 #000' }}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 0.85 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.6 }}
+        {ask && (
+          <div
+            key="ask"
+            className="absolute left-1/2 z-20 -translate-x-1/2"
+            style={{ top: `calc(${CARD_Y}% + ${CARD_W} * 639 / 1016 / 2 + ${CARD_GAP})` }}
           >
-            Toca para entrar
-          </motion.p>
+            <PlateButton
+              autoFocus
+              onClick={() => cardAction.current()}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, transition: { duration: 0.2 } }}
+              transition={{ duration: 0.3 }}
+              className="min-h-11 px-7 py-3 text-[clamp(0.75rem,2.2dvh,0.95rem)]"
+            >
+              Usar cartão
+            </PlateButton>
+          </div>
         )}
       </AnimatePresence>
       <div ref={black} aria-hidden className="pointer-events-none absolute inset-0 z-30 bg-black" />
@@ -456,7 +513,8 @@ function Atrio({ name, onName, start, starter, onPackDone, onDuel, ines, onClaim
   }, []);
   /** The one on screen fades out (tab and line go first), then `then` runs. */
   const leave = (then: () => void) => {
-    if (!shown || busy) return;
+    // One swap at a time (a second tap must not start another exit over the first).
+    if (!shown || busy || exit.current) return;
     exit.current = { from: shown, then };
     setBusy(true);
     setReady(false);
@@ -767,9 +825,9 @@ function Atrio({ name, onName, start, starter, onPackDone, onDuel, ines, onClaim
             transition={{ duration: 0.25 }}
           >
             <div aria-hidden className="absolute inset-0 bg-black/55" />
-            <div role="dialog" aria-label="Regras" className="absolute left-1/2 top-[max(3dvh,8px)] w-[min(92vw,50rem)] -translate-x-1/2">
+            <div role="dialog" aria-label="Regras" data-hide-cog className="absolute left-1/2 top-[max(3dvh,8px)] w-[min(92vw,50rem)] -translate-x-1/2">
               <motion.div initial={{ y: 10 }} animate={{ y: 0 }} transition={{ duration: 0.3, ease: 'easeOut' }}>
-                <DialogueBox window speaker="Regras">
+                <DialogueBox window fit speaker="Regras">
                   <RulesContent captured={rulesLine === 1} />
                 </DialogueBox>
               </motion.div>
@@ -794,7 +852,9 @@ function Atrio({ name, onName, start, starter, onPackDone, onDuel, ines, onClaim
               key="nameboard"
               role="dialog"
               aria-label="O teu nome"
-              className="absolute inset-x-0 bottom-[calc(100%+clamp(10px,2.6dvh,24px))]"
+              data-hide-cog
+              // Very short phone screens have no room above Inês's box: the board covers it.
+              className="absolute inset-x-0 z-[2] bottom-[calc(100%+clamp(10px,2.6dvh,24px))] [@media(max-height:420px)]:bottom-0"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}

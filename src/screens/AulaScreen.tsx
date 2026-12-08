@@ -40,14 +40,10 @@ const LEAVE_S = 1.5;
 export type AulaStep =
   // Jorge
   | 'chegada'
-  | 'voltaste'
-  | 'regras'
   | 'minas1'
   | 'minas2'
   | 'minas3'
-  | 'conheco'
   | 'escolhe'
-  | 'agoraNao'
   | 'premio1'
   | 'premio'
   | 'won'
@@ -65,21 +61,17 @@ const DUARTE: AulaStep[] = ['desafio', 'dVitoria', 'dDerrota', 'dEmpate'];
 const whoSays = (s: AulaStep): Who => (DUARTE.includes(s) ? 'duarte' : 'jorge');
 
 /**
- * Mines = a rule some players use, not his class's own rule (user, 2026-12-08): `chegada`, `regras`,
- * `minas1`, `minas3` rewritten for that; `minas2` and `conheco` are the approved Braga mines script; `escolhe`, `desafio`, `dVitoria`,
- * `dDerrota`, `dEmpate`, `premio1` were proposed in chat and approved (user, 2026-12-08); `voltaste`,
- * `agoraNao`, `won`, `lost`, `draw` are placeholders. No line names a card from the player's deck.
+ * Mines = a rule some players use, not his class's own rule (user, 2026-12-08). The lesson lines are
+ * the user's (2026-12-08); `won`, `lost`, `draw` are placeholders. No later-visit lines (`voltaste`,
+ * `regras`, `conheco`, `agoraNao` removed by the user, 2026-12-08): the class always runs in full.
+ * No line names a card from the player's deck.
  */
 const lines = (name: string): Record<AulaStep, string> => ({
   chegada: 'Ora viva! Eu sou o professor Jorge. Hoje vamos aprender uma regra que muitos jogadores usam: as casas minadas.',
-  voltaste: 'Olha quem voltou! Vens praticar outra vez?',
-  regras: 'Calma aí! Ainda te lembras das casas minadas?',
-  minas1: 'Há jogadores que gostam de minar algumas casas do tabuleiro. Quando jogares com eles, vais ver esta marca.',
+  minas1: 'Há jogadores que gostam de minar algumas casas do tabuleiro. Nesses casos, vais ver esta marca.',
   minas2: 'Uma carta pousada numa casa minada perde um ponto em todos os lados. Até a mais valente fica a coxear!',
-  minas3: 'Por isso, antes de jogares, olha bem para o tabuleiro e não ponhas as tuas melhores cartas numa mina. Percebido?',
-  conheco: 'Hmm, veremos. Depois não te queixes das minas!',
+  minas3: 'Por isso, antes de jogares, olha bem para o tabuleiro antes de fazeres uma jogada. Percebido?',
   escolhe: `Ora bem, nada como a prática: um duelo com casas minadas. Preciso de dois voluntários… Tu, ${name || 'caloiro'}! E tu, Duarte.`,
-  agoraNao: 'Fica à vontade. A aula não foge.',
   premio1: 'Muito bem! Como prémio, fica com a minha Esfera Armilar: foi o símbolo de D. Manuel I e dos Descobrimentos, e ainda hoje está na bandeira de Portugal.',
   premio: 'A esfera armilar representava o céu e o movimento dos astros. Foi o símbolo de D. Manuel I e dos Descobrimentos, e ainda hoje está na bandeira de Portugal. Queres jogar outra vez?',
   won: 'Muito bem jogado!',
@@ -101,12 +93,8 @@ interface Props {
   onClaim: () => void;
   /** The prize card is already the player's (save flag still named bacalhau). */
   bacalhau: boolean;
-  /** First class: the mines lesson can't be skipped and Duarte's duel can't be declined. */
-  firstClass: boolean;
   /** A duel against Duarte on the mined board. */
   onDuel: () => void;
-  /** The first class is over and Jorge has not dismissed it yet: every result line leads to his dismissal. */
-  endOfClass: boolean;
   /** Jorge dismissed the class: off to the Hall (after a fade to black). */
   onDismiss: () => void;
 }
@@ -116,7 +104,7 @@ interface Props {
  * end on exactly this framing, so the room is just there; then Jorge (or Duarte, back from a duel)
  * fades in.
  */
-export function AulaScreen({ step, onStep: setStep, name, onClaim, bacalhau, firstClass, onDuel, endOfClass, onDismiss }: Props) {
+export function AulaScreen({ step, onStep: setStep, name, onClaim, bacalhau, onDuel, onDismiss }: Props) {
   useEffect(() => music.armAutostart(), []);
 
   const [ready, setReady] = useState(false);
@@ -153,7 +141,7 @@ export function AulaScreen({ step, onStep: setStep, name, onClaim, bacalhau, fir
   };
   /** Next line by the other character: the one on screen fades out, then the other fades in. */
   const swap = (next: AulaStep) => {
-    if (!shown || busy) return;
+    if (!shown || busy || exit.current) return;
     exit.current = {
       from: shown,
       then: () => {
@@ -182,27 +170,16 @@ export function AulaScreen({ step, onStep: setStep, name, onClaim, bacalhau, fir
     music.end(LEAVE_S);
     setLeaving('duel');
   };
-  const menu: Choice[] = endOfClass ? next('dispensa') : [{ label: 'Iniciar jogo', onPick: go('regras') }];
+  // Every result line leads to Jorge dismissing the class.
+  const menu: Choice[] = next('dispensa');
   const answers: Record<AulaStep, Choice[]> = {
-    // First visit: the lesson itself, no "Já conheço".
+    // The lesson itself, always in full.
     chegada: next('minas1'),
-    voltaste: menu,
-    regras: [
-      { label: 'Explica-me as regras', onPick: go('minas1') },
-      { label: 'Já conheço', onPick: go('conheco') },
-    ],
     minas1: next('minas2'),
     minas2: next('minas3'),
     minas3: next('escolhe'),
-    conheco: next('escolhe'),
     escolhe: toOther('desafio'),
-    desafio: firstClass
-      ? [{ label: 'Iniciar duelo', onPick: toDuel }]
-      : [
-          { label: 'Iniciar duelo', onPick: toDuel },
-          { label: 'Agora não', onPick: () => swap('agoraNao') },
-        ],
-    agoraNao: menu,
+    desafio: [{ label: 'Iniciar duelo', onPick: toDuel }],
     dVitoria: toOther(bacalhau ? 'won' : 'premio1'),
     dDerrota: toOther('lost'),
     dEmpate: toOther('draw'),
@@ -284,9 +261,9 @@ export function AulaScreen({ step, onStep: setStep, name, onClaim, bacalhau, fir
             transition={{ duration: 0.25 }}
           >
             <div aria-hidden className="absolute inset-0 bg-black/55" />
-            <div role="dialog" aria-label="Casas minadas" className="absolute left-1/2 top-[max(3dvh,8px)] w-[min(92vw,50rem)] -translate-x-1/2">
+            <div role="dialog" aria-label="Casas minadas" data-hide-cog className="absolute left-1/2 top-[max(3dvh,8px)] w-[min(92vw,50rem)] -translate-x-1/2">
               <motion.div initial={{ y: 10 }} animate={{ y: 0 }} transition={{ duration: 0.3, ease: 'easeOut' }}>
-                <DialogueBox window speaker="Casas minadas">
+                <DialogueBox window fit speaker="Casas minadas">
                   <MinesRulesContent phase={minesPhase} redFirst />
                 </DialogueBox>
               </motion.div>
