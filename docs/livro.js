@@ -321,6 +321,16 @@
     caixa.append(p); nao.focus({ preventScroll: true });
   }
 
+  // "Recomeçar", na última página do livro: pergunta, e a seguir apaga o jogo guardado e volta ao princípio (o som e a música ficam como estavam)
+  function recomeca() {
+    if (caixa.querySelector('.pergunta') || preto.classList.contains('fecha')) return;
+    const p = document.createElement('div'), texto = 'Recomeçar o jogo do princípio? Perdes tudo o que ganhaste até agora.'; p.className = 'pergunta'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-label', texto);
+    p.innerHTML = `<div class="janela">${ROSETA.repeat(4)}<p>${texto}</p><div class="escolhas">${placa('Cancelar')}${placa('Recomeçar', true)}</div><button class="canto" aria-label="Fechar">${risco('M5 5L19 19M19 5L5 19')}</button></div>`;
+    const [nao, sim] = p.querySelectorAll('.placa'); p.querySelector('.canto').onclick = calaPergunta; nao.onclick = calaPergunta; p.onclick = (e) => { if (e.target === p) calaPergunta(); };
+    sim.onclick = async () => { calaPergunta(); preto.style.background = '#000'; preto.classList.add('fecha'); await espera(650); arruma(); Guarda.apaga(); Guarda.vai(document.documentElement.dataset.cidade); };
+    caixa.append(p); nao.focus({ preventScroll: true });
+  }
+
   async function vai(nome) {
     if (!podeIr(nome) || preto.classList.contains('fecha')) return;
     preto.style.background = nome === 'cais' ? '#fff' : '#000'; preto.classList.add('fecha'); await espera(650); arruma(); // o cais começa em branco (adamastor.html)
@@ -339,7 +349,7 @@
   }
 
   window.Livro = {
-    CHEGADA,
+    CHEGADA, recomeca,
     get aberto() { return !!livro || aVir; },
     /** Uma vez por página, já com o jogo guardado lido. */
     prepara(o) {
