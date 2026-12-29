@@ -11,6 +11,8 @@
     try { localStorage.setItem(CHAVE, decodeURIComponent(location.hash.slice(6))); } catch { /* não deixa guardar */ }
     try { history.replaceState(null, '', location.pathname + location.search); } catch { /* fica na morada */ }
   }
+  // Online, a morada fica sempre a da pasta do jogo: depois de a página arrancar (já leu o que precisava da morada), tira-se-lhe o nome do ficheiro. Recarregar volta à cidade, que leva logo à cena guardada. Em ficheiro (file:) e a experimentar (#dev=) fica como está.
+  if (/^https?:$/.test(location.protocol) && !aExperimentar()) addEventListener('load', () => setTimeout(() => { try { history.replaceState(null, '', location.pathname.replace(/[^/]*$/, '') + location.search + location.hash); } catch { /* fica na morada */ } }, 1500));
   window.Guarda = {
     aChegar: false, veio: false, // a caminho da chegada; acabado de vir dela, num jogo novo
     /** Num jogo novo vê-se primeiro a chegada de noite ('pagina', chegada.html), que no fim volta à cidade com #chegada na morada. Chamada em corredores.html antes de se ler o resto, para não se ler a cidade duas vezes. */
