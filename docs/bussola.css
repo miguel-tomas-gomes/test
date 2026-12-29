@@ -1,0 +1,7 @@
+/* A bússola, a mesma em todos os mapas (bussola.js): só as letras e a seta, sem moldura. A letra Cinzel vem de corredores.css ou de cenas.css */
+#bussola { position: fixed; left: calc(clamp(12px, 3.6dvh, 28px) + env(safe-area-inset-left, 0px)); top: calc(clamp(8px, 2.6dvh, 22px) + env(safe-area-inset-top, 0px)); width: clamp(53px, 16dvh, 119px); pointer-events: none; transition: opacity .3s, visibility .3s; }
+.cena #bussola { opacity: 0; visibility: hidden; } /* durante uma cena */
+#bussola svg { display: block; width: 100%; overflow: visible; }
+#bussola text { font: 700 5.8px 'Cinzel', Georgia, serif; text-anchor: middle; fill: #a08a5c; stroke: rgba(4, 16, 13, .75); stroke-width: 1; stroke-linejoin: round; paint-order: stroke; } #bussola text.perto { fill: #f1e4c6; }
+#bussola path { fill: #c23a45; stroke: #fff1c4; stroke-width: .7; stroke-linejoin: round; paint-order: stroke; }
+#onde { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* só para leitores de ecrã */

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt" data-cidade="./">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Duelo Lusitano</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icone-180.png">
+<link rel="apple-touch-icon" href="icone-180.png">
+<meta name="apple-mobile-web-app-title" content="Duelo Lusitano">
+<meta name="theme-color" content="#000000">
+<style>
+  @font-face { font-family: 'Cinzel'; font-weight: 400 900; font-display: swap; src: url('cinzel.woff2') format('woff2'); }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+  #rumo, #ajuda, #dedos, [hidden] { display: none !important; }
+  #pano { position: fixed; inset: 0; background: #000; z-index: 5; pointer-events: none; }
+  #inicio { position: fixed; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center; font: 600 clamp(13px, 3.9dvh, 18px)/1.3 'Cinzel', Georgia, serif; color: #f1e4c6; }
+  #inicio p { margin: 0; animation: pede .6s .3s ease-out both; } @keyframes pede { from { opacity: 0; } }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="De noite, um bote desliza até à cidade murada; o portão abre-se e, ao largo, vê-se a sombra de um gigante"></canvas>
+<span id="rumo"></span><div id="ajuda"></div><div id="dedos"></div>
+<div id="pano"></div>
+<div id="inicio" role="status" hidden><p>Toca para começar</p></div>
+<script src="porto-pecas.js"></script>
+<script src="muralha-pecas.js"></script>
+<script src="horizonte-pecas.js"></script>
+<script src="adamastor-dados.js"></script>
+<script src="muralha.js"></script>
+<script src="voz.js"></script>
+<script src="ambiente-pier.js"></script>
+<script src="susto-dados.js"></script>
+<script src="sons-passos.js"></script>
+<script src="sons.js"></script>
+<script src="portao-3d.js"></script>
+<script src="contorno.js"></script>
+<script src="chegada.js"></script>
+<script src="porto.js"></script>
+<script>
+  if ('serviceWorker' in navigator && (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || new URLSearchParams(location.search).has('offline'))) addEventListener('load', () => setTimeout(async () => {
+    try { const r = await navigator.serviceWorker.register('sw.js?audio=' + (new Audio().canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'm4a')); r.active?.postMessage('update'); } catch { /* sem internet: joga-se na mesma */ }
+  }, 4000));
+</script>
+</body>
+</html>

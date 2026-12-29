@@ -69,7 +69,7 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || !request.url.startsWith(SCOPE)) return;
   const page = request.mode === 'navigate';
-  const url = page ? HOME : request.url.split(/[?#]/)[0];
+  const url = page && !/\/(floresta|chegada|porto|castelo|biblioteca|adamastor)\.html([?#]|$)/.test(request.url) ? HOME : request.url.split(/[?#]/)[0];
   if (url.endsWith('/sw.js') || url.endsWith('/files.json')) return;
   event.respondWith(
     (async () => {

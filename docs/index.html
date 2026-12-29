@@ -1,23 +1,112 @@
 <!doctype html>
 <html lang="pt">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="format-detection" content="telephone=no, date=no, address=no, email=no, url=no" />
-    <meta name="chrome" content="nointentdetection" />
-    <meta name="theme-color" content="#0b1a3a" />
-    <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="./icone-180.png" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Duelo Lusitano" />
-    <title>Duelo Lusitano</title>
-    <script type="module" crossorigin src="./assets/index-DWVkOOUl.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-J5PckNM3.css">
-  </head>
-  <body>
-    <div id="root"></div>
-  </body>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Duelo Lusitano</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icone-180.png">
+<link rel="apple-touch-icon" href="icone-180.png">
+<meta name="apple-mobile-web-app-title" content="Duelo Lusitano">
+<meta name="theme-color" content="#000000">
+<link rel="stylesheet" href="duelo-lusitano/jogo/cenas.css">
+<link rel="stylesheet" href="corredores.css">
+</head>
+<body>
+<svg class="tintas" aria-hidden="true"><defs>
+  <linearGradient id="latao" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2c983"/><stop offset=".4" stop-color="#b59449"/><stop offset="1" stop-color="#7d6230"/></linearGradient>
+  <linearGradient id="jade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#176149"/><stop offset=".5" stop-color="#0e4334"/><stop offset="1" stop-color="#05201a"/></linearGradient>
+  <linearGradient id="creme" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2e4c2"/><stop offset="1" stop-color="#cfb07a"/></linearGradient>
+  <radialGradient id="medalha" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#17604a"/><stop offset="1" stop-color="#0a2b24"/></radialGradient>
+  <linearGradient id="carga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset=".6" stop-color="#000" stop-opacity="0"/></linearGradient>
+</defs></svg>
+<canvas id="c" aria-label="Corredores vistos na primeira pessoa"></canvas>
+<div id="bussola"><svg viewBox="0 0 20 20" aria-hidden="true"></svg><div id="onde">Viela<br><span id="rumo">Norte</span></div></div>
+<div id="ajuda" role="status" hidden></div>
+<div id="dedos">
+  <div class="par esq">
+    <button data-a="frente" aria-label="Andar em frente"><svg viewBox="0 0 64 64" aria-hidden="true">
+      <path d="M32 1 L63 18 V63 H1 V18 Z" transform="translate(0 6)" fill="#04100d"/><path class="foco" d="M32 1 L63 18 V63 H1 V18 Z" fill="none" stroke="#fde047" stroke-width="7"/>
+      <g class="face"><path d="M32 1 L63 18 V63 H1 V18 Z" fill="url(#latao)" stroke="rgba(4,7,6,.92)" stroke-width="1.4"/><path d="M32 1 L63 18 V63 H1 V18 Z" transform="translate(32 32) scale(.9) translate(-32 -32)" fill="url(#jade)"/><path d="M32 1 L63 18 V63 H1 V18 Z" transform="translate(32 32) scale(.78) translate(-32 -32)" fill="none" stroke="#9a7d45" stroke-width="1"/><path class="carga" d="M32 1 L63 18 V63 H1 V18 Z" fill="url(#carga)"/>
+      <path d="M32 19 L46 45 L32 38 L18 45 Z" fill="currentColor" stroke="rgba(4,16,13,.8)" stroke-width="1.2" stroke-linejoin="round" paint-order="stroke"/></g></svg></button>
+    <button data-a="tras" aria-label="Andar para trás"><svg viewBox="0 0 64 64" aria-hidden="true">
+      <path d="M1 1 H63 V46 L32 63 L1 46 Z" transform="translate(0 6)" fill="#04100d"/><path class="foco" d="M1 1 H63 V46 L32 63 L1 46 Z" fill="none" stroke="#fde047" stroke-width="7"/>
+      <g class="face"><path d="M1 1 H63 V46 L32 63 L1 46 Z" fill="url(#latao)" stroke="rgba(4,7,6,.92)" stroke-width="1.4"/><path d="M1 1 H63 V46 L32 63 L1 46 Z" transform="translate(32 32) scale(.9) translate(-32 -32)" fill="url(#jade)"/><path d="M1 1 H63 V46 L32 63 L1 46 Z" transform="translate(32 32) scale(.78) translate(-32 -32)" fill="none" stroke="#9a7d45" stroke-width="1"/><path class="carga" d="M1 1 H63 V46 L32 63 L1 46 Z" fill="url(#carga)"/>
+      <path d="M32 45 L18 19 L32 26 L46 19 Z" fill="currentColor" stroke="rgba(4,16,13,.8)" stroke-width="1.2" stroke-linejoin="round" paint-order="stroke"/></g></svg></button>
+  </div>
+  <div class="par dir">
+    <button data-a="esquerda" aria-label="Virar à esquerda"><svg viewBox="0 0 64 64" aria-hidden="true">
+      <path d="M1 32 L18 1 H63 V63 H18 Z" transform="translate(0 6)" fill="#04100d"/><path class="foco" d="M1 32 L18 1 H63 V63 H18 Z" fill="none" stroke="#fde047" stroke-width="7"/>
+      <g class="face"><path d="M1 32 L18 1 H63 V63 H18 Z" fill="url(#latao)" stroke="rgba(4,7,6,.92)" stroke-width="1.4"/><path d="M1 32 L18 1 H63 V63 H18 Z" transform="translate(32 32) scale(.9) translate(-32 -32)" fill="url(#jade)"/><path d="M1 32 L18 1 H63 V63 H18 Z" transform="translate(32 32) scale(.78) translate(-32 -32)" fill="none" stroke="#9a7d45" stroke-width="1"/><path class="carga" d="M1 32 L18 1 H63 V63 H18 Z" fill="url(#carga)"/>
+      <path d="M19 32 L45 18 L38 32 L45 46 Z" fill="currentColor" stroke="rgba(4,16,13,.8)" stroke-width="1.2" stroke-linejoin="round" paint-order="stroke"/></g></svg></button>
+  <button class="lente" data-a="observa" aria-label="Observar"><svg viewBox="0 0 44 44" aria-hidden="true">
+    <circle cx="22" cy="25.5" r="20" fill="#04100d"/><circle class="foco" cx="22" cy="22" r="23" fill="none" stroke="#fde047" stroke-width="2"/>
+    <g class="face"><path d="M22 -2 L29 5 H15 Z M22 46 L29 39 H15 Z" fill="url(#latao)" stroke="rgba(4,7,6,.95)" stroke-linejoin="round"/><circle cx="22" cy="22" r="20" fill="url(#latao)" stroke="rgba(4,7,6,.95)" stroke-width="1.1"/><circle cx="22" cy="22" r="17.9" fill="url(#medalha)" stroke="rgba(4,7,6,.8)" stroke-width=".7"/><circle cx="22" cy="22" r="16.2" fill="none" stroke="#9a7d45" stroke-width=".7"/><circle class="carga" cx="22" cy="22" r="19" fill="url(#carga)"/>
+    <g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="20.2" cy="20.2" r="6.8"/><path d="M25.3 25.3 L31 31"/></g></g></svg></button>
+    <button data-a="direita" aria-label="Virar à direita"><svg viewBox="0 0 64 64" aria-hidden="true">
+      <path d="M1 1 H46 L63 32 L46 63 H1 Z" transform="translate(0 6)" fill="#04100d"/><path class="foco" d="M1 1 H46 L63 32 L46 63 H1 Z" fill="none" stroke="#fde047" stroke-width="7"/>
+      <g class="face"><path d="M1 1 H46 L63 32 L46 63 H1 Z" fill="url(#latao)" stroke="rgba(4,7,6,.92)" stroke-width="1.4"/><path d="M1 1 H46 L63 32 L46 63 H1 Z" transform="translate(32 32) scale(.9) translate(-32 -32)" fill="url(#jade)"/><path d="M1 1 H46 L63 32 L46 63 H1 Z" transform="translate(32 32) scale(.78) translate(-32 -32)" fill="none" stroke="#9a7d45" stroke-width="1"/><path class="carga" d="M1 1 H46 L63 32 L46 63 H1 Z" fill="url(#carga)"/>
+      <path d="M45 32 L19 46 L26 32 L19 18 Z" fill="currentColor" stroke="rgba(4,16,13,.8)" stroke-width="1.2" stroke-linejoin="round" paint-order="stroke"/></g></svg></button>
+  </div>
+</div>
+<div id="negro" role="status"></div>
+<div id="deitar" hidden>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11.5 18.5 h1"/></svg>
+  <div><b>Roda o telemóvel</b><p>Os corredores jogam-se na horizontal.</p></div>
+</div>
+<script src="guardar.js"></script>
+<script>Guarda.chega('chegada.html');</script>
+<script src="corredores-pecas.js"></script>
+<script src="muralha-pecas.js"></script>
+<script src="vulto-longe.js"></script>
+<script src="bolor-dados.js"></script>
+<script src="musgo-muralha-dados.js"></script>
+<script src="voz.js"></script>
+<script src="sons-passos.js"></script>
+<script src="ambiente-esgoto.js"></script>
+<script src="ambiente-viela.js"></script>
+<script src="ambiente-grilos.js"></script>
+<script src="ambiente-coro.js"></script>
+<script src="ambiente-praca.js"></script>
+<script src="ambiente-chuva.js"></script>
+<script src="ambiente-taberna.js"></script>
+<script src="chuva-pecas.js"></script>
+<script src="chuva.js"></script>
+<script src="aderecos-pecas.js"></script>
+<script src="bau-chao-dados.js"></script>
+<script src="contorno.js"></script>
+<script src="portao-3d.js"></script>
+<script src="aderecos.js"></script>
+<script src="fonte-dados.js"></script>
+<script src="fonte.js"></script>
+<script src="banco-dados.js"></script>
+<script src="banco.js"></script>
+<script src="praca-dados.js"></script>
+<script src="praca.js"></script>
+<script src="sons.js"></script>
+<script src="musica-duelo.js"></script>
+<script src="evento-dados.js"></script>
+<script src="personagens-dados.js"></script>
+<script src="personagens-travessa-dados.js"></script>
+<script src="sinais-dados.js"></script>
+<script src="riso-dados.js"></script>
+<script src="gemido-dados.js"></script>
+<script src="bau-dados.js"></script>
+<script src="pacote-dados.js"></script>
+<script src="duelo-lusitano/jogo/cenas.js"></script>
+<script src="livro-dados.js"></script>
+<script src="livro-icone-dados.js"></script>
+<script src="livro-sons-dados.js"></script>
+<script src="cartas-livro-dados.js"></script>
+<script src="cartas-livro.js"></script>
+<script src="livro.js"></script>
+<script src="bussola.js"></script>
+<script src="corredores.js"></script>
+<script>
+  if ('serviceWorker' in navigator && (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || new URLSearchParams(location.search).has('offline'))) addEventListener('load', () => setTimeout(async () => {
+    try { const r = await navigator.serviceWorker.register('sw.js?audio=' + (new Audio().canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'm4a')); r.active?.postMessage('update'); } catch { /* sem internet: joga-se na mesma */ }
+  }, 4000));
+</script>
+</body>
 </html>

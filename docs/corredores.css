@@ -1,0 +1,59 @@
+/* Comandos, bússola e aviso dos corredores. Pensado para telemóvel deitado; no computador é igual, só maior.
+   O aspeto (cores, aro de latão, sombra por baixo, Cinzel) vem do Duelo Lusitano: Buttons.tsx, SvgDefs.tsx, index.css e mapas.css. */
+@import url('bussola.css');
+@font-face { font-family: 'Cinzel'; font-weight: 400 900; font-display: swap; src: url('cinzel.woff2') format('woff2'); }
+
+:root {
+  --noite: #04100d; --ouro: #c9a85a; --ouro-claro: #e2c983; --pergaminho: #f1e4c6;
+  --margem: clamp(12px, 3.6dvh, 28px);
+  --e: calc(var(--margem) + env(safe-area-inset-left, 0px)); --d: calc(var(--margem) + env(safe-area-inset-right, 0px));
+  --c: calc(clamp(8px, 2.6dvh, 22px) + env(safe-area-inset-top, 0px)); --b: calc(clamp(12px, 3.6dvh, 28px) + env(safe-area-inset-bottom, 0px));
+  --tecla: clamp(52px, 18dvh, 84px); /* lado de uma seta */
+}
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #0a1d15; }
+body { font: 600 clamp(13px, 3.9dvh, 18px)/1.3 'Cinzel', Georgia, serif; color: var(--pergaminho); text-shadow: 0 0 1px rgba(0, 0, 0, .8), 0 1px 1px rgba(0, 0, 0, .45);
+  -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.tintas { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* ---- setas e lente ---- */
+#dedos button { position: relative; display: block; width: var(--tecla); height: var(--tecla); padding: 0; border: 0; background: none; color: #dcc592; cursor: pointer; outline: none; touch-action: none; }
+#dedos svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.par { position: fixed; display: flex; gap: clamp(4px, 1.4dvh, 8px); bottom: var(--b); }
+.par.esq { left: var(--e); flex-direction: column; }
+.par.dir { right: var(--d); bottom: calc(var(--b) + var(--tecla) / 2); } /* a meia altura do par da esquerda, para os dois polegares */
+.face { transition: transform .14s cubic-bezier(.2, .8, .2, 1); }
+.foco, .carga { opacity: 0; }
+#dedos button:focus-visible .foco { opacity: 1; }
+@media (hover: hover) { #dedos button:hover { color: #f0d98c; } #dedos button:hover .face { transform: translateY(-2px); } }
+#dedos button.premida .face { transform: translateY(4px); transition-duration: .05s; }
+#dedos button.premida .carga { opacity: 1; }
+
+#dedos { transition: opacity .3s, visibility .3s; } .cena #dedos { opacity: 0; visibility: hidden; } /* durante uma cena */
+/* ---- aviso ---- */
+#ajuda { position: fixed; left: 50%; bottom: var(--b); transform: translateX(-50%); width: max-content; max-width: min(38vw, 620px); box-sizing: border-box;
+  padding: .5em 1.1em; text-align: center; text-wrap: balance; pointer-events: none; background: linear-gradient(rgba(23, 42, 35, .96), rgba(9, 18, 15, .98)); border: 1px solid #b59449; border-radius: 2px; box-shadow: 0 0 0 1px #120d08, 0 4px 10px rgba(0, 0, 0, .5); }
+#ajuda[hidden], #deitar[hidden] { display: none; }
+
+/* ---- casas onde se entra ---- */
+/* por cima da rua e por baixo da fala (#cenas, 7): preto, e depois a imagem da sala. perto = desfocada, por trás do baú */
+#casa { position: fixed; inset: 0; z-index: 6; overflow: hidden; background: #000; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .35s, visibility .35s; }
+#casa.dentro { opacity: 1; visibility: visible; pointer-events: auto; }
+#casa img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: 50% 80%; opacity: 0; transition: opacity .35s, filter .6s, transform .6s; }
+#casa.aberta img { opacity: 1; } #casa.perto img { filter: blur(10px) brightness(.5); transform: scale(1.06); }
+
+/* o baú de um beco do esgoto, de perto: o túnel desfoca-se por trás */
+#c { transition: filter .6s, transform .6s; } .bau-perto #c { filter: blur(10px); transform: scale(1.06); }
+
+/* ---- começo ---- */
+/* preto até tudo estar lido (fim do corredores.js); por baixo do aviso para rodar o telemóvel */
+#negro { position: fixed; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center; background: #000; }
+#negro p { margin: 0; animation: pede .6s .3s ease-out both; } @keyframes pede { from { opacity: 0; } }
+#negro.abre { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 1s ease-out, visibility 1s; }
+
+/* ---- telemóvel ao alto ---- */
+#deitar { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 32px; text-align: center; background: radial-gradient(ellipse at center, #0f3d32, #04100d); touch-action: none; }
+#deitar svg { width: 72px; color: #d4af37; animation: deitar 2.4s ease-in-out infinite; }
+#deitar b { font-size: 22px; letter-spacing: .1em; text-transform: uppercase; } #deitar p { margin: 8px 0 0; font-size: 16px; color: #e8d9b0; }
+@keyframes deitar { 0%, 20% { transform: rotate(0deg); } 45%, 75% { transform: rotate(-90deg); } 100% { transform: rotate(0deg); } }
+@media (prefers-reduced-motion: reduce) { #deitar svg { animation: none; transform: rotate(-90deg); } .face { transition: none; } }
