@@ -5,8 +5,8 @@
 // As cartas (cartas-livro.js) escrevem-se neste mesmo livro, e é na coleção que ele se abre (utilizador), menos ao chegar a um sítio novo ou sem carta nenhuma: aí abre-se no mapa. O mapa é a página antes da coleção. Passa-se de umas páginas às outras com as setas dos lados, e vira-se sempre uma folha (utilizador): o papel dobra-se aqui, e o que está escrito nele vai em cartas-livro.js, com as mesmas contas.
 (function () {
   const SITIOS = ['esgoto', 'viela', 'travessa', 'floresta', 'porto', 'castelo', 'cais', 'biblioteca']; // pela ordem de DESENHOS, em fazer.py
-  const NOMES = { esgoto: 'Masmorras', viela: 'Viela', travessa: 'Travessa', floresta: 'Floresta', porto: 'Docas', castelo: 'Castelo', cais: 'Cais com nevoeiro', biblioteca: 'Biblioteca' };
-  const ARTIGOS = { viela: 'a', esgoto: 'as', travessa: 'a', floresta: 'a', porto: 'as', castelo: 'o', cais: 'o', biblioteca: 'a' };
+  const NOMES = { esgoto: 'Masmorra', viela: 'Viela', travessa: 'Travessa', floresta: 'Floresta', porto: 'Docas', castelo: 'Castelo', cais: 'Cais com nevoeiro', biblioteca: 'Biblioteca' };
+  const ARTIGOS = { viela: 'a', esgoto: 'a', travessa: 'a', floresta: 'a', porto: 'as', castelo: 'o', cais: 'o', biblioteca: 'a' };
   const HISTORIA = ['viela', 'esgoto', 'travessa', 'floresta', 'porto', 'castelo', 'biblioteca', 'cais'], PRESOS = ['castelo', 'biblioteca', 'cais'];
   const CAMINHOS = [[0, 1], [1, 2], [2, 3], [1, 4], [4, 5], [5, 7], [7, 6], [6, 4]];
   // onde se aparece na cidade. Para os sítios que são outra página, é a casa do portão por onde de lá se volta (OESTE e PORTO, em corredores.js)
@@ -293,7 +293,7 @@
       if (caixa.hidden) return void l.deita(); // fechou-se antes de estar pronto
       livro = l; som('abre');
       // as setas dos lados, cada uma [palavra, o que faz] ou nada
-      const setas = caixa.querySelectorAll('.vira'), poeSetas = (...quais) => setas.forEach((b, i) => { const q = quais[i]; b.hidden = sozinho || !q; if (q) { b.lastChild.textContent = q[0]; b.onclick = q[1]; } });
+      let abriu = false, atual = [], tSetas = 0; const setas = caixa.querySelectorAll('.vira'), mostraSetas = () => { clearTimeout(tSetas); if (!abriu && l.pronto()) abriu = true; setas.forEach((b, i) => { const q = atual[i]; b.hidden = sozinho || !q || !abriu; if (q) { b.lastChild.textContent = q[0]; b.onclick = q[1]; } }); if (!abriu && !caixa.hidden) tSetas = setTimeout(mostraSetas, 50); }, poeSetas = (...quais) => { atual = quais; mostraSetas(); }; // as setas e a palavra só aparecem com o livro aberto de todo e parado (utilizador): antes, escondem-se
       const tenho = minhasCartas(), noMapa = () => { caixa.classList.remove('nas-cartas'); poeSetas(null, tenho && ['Cartas', () => { if (!l.pronto()) return; caixa.classList.add('nas-cartas'); cartas.doMapa(); }]); };
       if (tenho) cartas = LivroCartas.abre(caixa, { tenho, poeSetas, livro: l, noMapa });
       if (tenho && !novo) { caixa.classList.add('nas-cartas'); cartas.comeca(); } else noMapa();

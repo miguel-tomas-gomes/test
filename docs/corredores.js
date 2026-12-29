@@ -784,7 +784,7 @@
     const diz = (t, sinal) => Cena.fala('Guarda', t, { busto: Evento.bustoGuarda, sinal });
     if (sinais.chave) { await diz('Como conseguiste uma chave especial de entrada?', '?'); await diz('Vai lá, podes passar. Despacha-te, antes que eu mude de ideias!'); }
     else if (sinais.guarda) await diz('Estou a começar a perder a paciência! Já te disse que não entras aqui sem uma chave!');
-    else await diz('Alto lá! Não há nada nas masmorras que te diga respeito. Portanto, a não ser que tenhas uma chave para entrar, dá meia volta e vai-te embora!', '!'), await diz('E já vi que trazes cartas. Lá em baixo tudo se decide com elas, e quem perde nem sempre volta.');
+    else await diz('Alto lá! Não há nada na masmorra que te diga respeito. Portanto, a não ser que tenhas uma chave para entrar, dá meia volta e vai-te embora!', '!'), await diz('E já vi que trazes cartas. Lá em baixo tudo se decide com elas, e quem perde nem sempre volta.');
     await Cena.cala(); if (sinais.chave) sinais.passa = true; sinais.guarda = true; fechaCena();
   }
   // O portão do porto, atrás de quem começa o jogo: quem lá bate ouve o guarda, sempre com a mesma fala, até ter vencido a Cabra-cega. Aí ele abre o portão e vai-se de vez, como o da masmorra, e passa-se à vontade, para lá e para cá. É o desenho do guarda da masmorra, virado ao contrário. Falas: rascunhos, por aprovar
@@ -931,7 +931,7 @@
       const convida = (ja) => conversa(diz, 'Ah! Que susto. Adormeci porque isto aqui em baixo é muito aborrecido. Olha, já que estás aqui, que tal uma partida de cartas?', ['Explica-me as regras'], ['Continuar'], 'dorminhoco', 'primeira', { ja, sinal: ja ? undefined : '!' });
       for (let r = await convida(false); r === 0; r = await convida(true)) { await Cena.afasta(); await Cena.regras(); }
     }
-    if (await duela('dorminhoco', diz, [0, 0], despede(diz, 'Bolas. Boa jogada! Diz olá aos meus colegas se os vires.', '', !sinais.dorminhoco && 'Se vais lá ao fundo, é a moura que procuras. A carta dela tem dono: não se acha nem se compra, só se ganha.'), 'dorminhoco')) sinais.dorminhoco = true; fechaCena();
+    if (await duela('dorminhoco', diz, [0, 0], despede(diz, 'Bolas. Boa jogada! Diz olá aos meus colegas se os vires.', '', !sinais.dorminhoco && 'Parece que há mais guardas lá mais ao fundo.'), 'dorminhoco')) sinais.dorminhoco = true; fechaCena();
   }
   // e em E17, à entrada do último beco, por onde se passa sempre, o guarda da porta, virado ao contrário
   const SEGUNDO = { x: 5, y: 23 };
