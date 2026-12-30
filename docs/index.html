@@ -12,6 +12,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="stylesheet" href="duelo-lusitano/jogo/cenas.css">
 <link rel="stylesheet" href="corredores.css">
+<link rel="stylesheet" href="comandos.css">
 </head>
 <body>
 <svg class="tintas" aria-hidden="true"><defs>
@@ -25,7 +26,6 @@
 <div id="bussola"><svg viewBox="0 0 20 20" aria-hidden="true"></svg><div id="onde">Viela<br><span id="rumo">Norte</span></div></div>
 <div id="ajuda" role="status" hidden></div>
 <div id="dedos">
-  <div class="par esq">
     <button data-a="frente" aria-label="Andar em frente"><svg viewBox="0 0 64 64" aria-hidden="true">
       <path d="M32 1 L63 18 V63 H1 V18 Z" transform="translate(0 6)" fill="#04100d"/><path class="foco" d="M32 1 L63 18 V63 H1 V18 Z" fill="none" stroke="#fde047" stroke-width="7"/>
       <g class="face"><path d="M32 1 L63 18 V63 H1 V18 Z" fill="url(#latao)" stroke="rgba(4,7,6,.92)" stroke-width="1.4"/><path d="M32 1 L63 18 V63 H1 V18 Z" transform="translate(32 32) scale(.9) translate(-32 -32)" fill="url(#jade)"/><path d="M32 1 L63 18 V63 H1 V18 Z" transform="translate(32 32) scale(.78) translate(-32 -32)" fill="none" stroke="#9a7d45" stroke-width="1"/><path class="carga" d="M32 1 L63 18 V63 H1 V18 Z" fill="url(#carga)"/>
@@ -34,8 +34,6 @@
       <path d="M1 1 H63 V46 L32 63 L1 46 Z" transform="translate(0 6)" fill="#04100d"/><path class="foco" d="M1 1 H63 V46 L32 63 L1 46 Z" fill="none" stroke="#fde047" stroke-width="7"/>
       <g class="face"><path d="M1 1 H63 V46 L32 63 L1 46 Z" fill="url(#latao)" stroke="rgba(4,7,6,.92)" stroke-width="1.4"/><path d="M1 1 H63 V46 L32 63 L1 46 Z" transform="translate(32 32) scale(.9) translate(-32 -32)" fill="url(#jade)"/><path d="M1 1 H63 V46 L32 63 L1 46 Z" transform="translate(32 32) scale(.78) translate(-32 -32)" fill="none" stroke="#9a7d45" stroke-width="1"/><path class="carga" d="M1 1 H63 V46 L32 63 L1 46 Z" fill="url(#carga)"/>
       <path d="M32 45 L18 19 L32 26 L46 19 Z" fill="currentColor" stroke="rgba(4,16,13,.8)" stroke-width="1.2" stroke-linejoin="round" paint-order="stroke"/></g></svg></button>
-  </div>
-  <div class="par dir">
     <button data-a="esquerda" aria-label="Virar à esquerda"><svg viewBox="0 0 64 64" aria-hidden="true">
       <path d="M1 32 L18 1 H63 V63 H18 Z" transform="translate(0 6)" fill="#04100d"/><path class="foco" d="M1 32 L18 1 H63 V63 H18 Z" fill="none" stroke="#fde047" stroke-width="7"/>
       <g class="face"><path d="M1 32 L18 1 H63 V63 H18 Z" fill="url(#latao)" stroke="rgba(4,7,6,.92)" stroke-width="1.4"/><path d="M1 32 L18 1 H63 V63 H18 Z" transform="translate(32 32) scale(.9) translate(-32 -32)" fill="url(#jade)"/><path d="M1 32 L18 1 H63 V63 H18 Z" transform="translate(32 32) scale(.78) translate(-32 -32)" fill="none" stroke="#9a7d45" stroke-width="1"/><path class="carga" d="M1 32 L18 1 H63 V63 H18 Z" fill="url(#carga)"/>
@@ -48,7 +46,6 @@
       <path d="M1 1 H46 L63 32 L46 63 H1 Z" transform="translate(0 6)" fill="#04100d"/><path class="foco" d="M1 1 H46 L63 32 L46 63 H1 Z" fill="none" stroke="#fde047" stroke-width="7"/>
       <g class="face"><path d="M1 1 H46 L63 32 L46 63 H1 Z" fill="url(#latao)" stroke="rgba(4,7,6,.92)" stroke-width="1.4"/><path d="M1 1 H46 L63 32 L46 63 H1 Z" transform="translate(32 32) scale(.9) translate(-32 -32)" fill="url(#jade)"/><path d="M1 1 H46 L63 32 L46 63 H1 Z" transform="translate(32 32) scale(.78) translate(-32 -32)" fill="none" stroke="#9a7d45" stroke-width="1"/><path class="carga" d="M1 1 H46 L63 32 L46 63 H1 Z" fill="url(#carga)"/>
       <path d="M45 32 L19 46 L26 32 L19 18 Z" fill="currentColor" stroke="rgba(4,16,13,.8)" stroke-width="1.2" stroke-linejoin="round" paint-order="stroke"/></g></svg></button>
-  </div>
 </div>
 <div id="negro" role="status"></div>
 <div id="deitar" hidden>

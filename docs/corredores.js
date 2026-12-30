@@ -711,6 +711,7 @@
     const trancada = s > 0 && (fechadas.has([eu.x, eu.y, d] + '') || portas[[eu.x, eu.y, d]]); // só se ouve o trinco; que está trancada, diz a lente
     comeca({ dur: 140, bate: s }); Sons.toca(trancada ? 'trancada' : 'bate');
   }
+  let porVir = false; // o livro abriu-se à chegada: ao fechar-se, vê-se se há alguém naquela casa
   function avanca() {
     if (!anim) return;
     suja = true;
@@ -722,8 +723,8 @@
     if (a.gira) eu.dir = (eu.dir + a.gira + 4) % 4;
     if ('x' in a) { antes = { ...eu }; eu.x = a.x; eu.y = a.y; }
     anim = { fim: agora - (a.t0 + a.dur) < 60 ? a.t0 + a.dur : agora }; // com a tecla premida o passo seguinte não soluça
+    if (a.porta && window.Livro?.chega()) { porVir = !a.recua; return; } // da primeira vez num sítio, abre-se o livro, antes de quem esteja logo à entrada (o terceiro Bandido, na Travessa)
     if (('x' in a || a.porta) && !a.recua && acontece()) return;
-    if (a.porta && !cena && window.Livro?.chega()) return; // da primeira vez num sítio, abre-se o livro
     if (!cena && (a.gira || 'x' in a || a.porta)) guarda(); // a meio de uma cena, não: quem fechar o jogo aí volta ao momento antes dela
     const f = pedidas.shift() || segura; if (f) f();
     if (anim?.fim) anim = null; // uma cena que comece aqui já o tirou
@@ -836,9 +837,9 @@
     bandido2: { primeira: ['O patrão não é rico, não. Vive depois do portão, numa casa pequena, com um lume que mal aquece.', 'Já caiu mais vezes do que eu sei contar. E no dia seguinte lá está ele, de pé.'] },
     bandido3: { primeira: ['Os outros dois são novos nisto. Eu também vendia cartas, antes de me meter com más companhias.'] },
     povinho: {
-      primeira: ['Escapaste ao primeiro, ao segundo e ao terceiro. Por isso é que eu disse que desta vez te apanhei.', 'Reis, senhores, cobradores... todos vieram cá buscar. Nunca nenhum veio dar.', 'Olha à tua volta. Com esse tesouro arranjava o telhado, e ainda sobrava para os vizinhos.'],
+      primeira: ['Escapaste ao primeiro, ao segundo e ao terceiro. Por isso é que eu disse que desta vez te apanhei.', 'Reis, senhores, cobradores... todos vieram cá buscar. Nunca nenhum veio dar.', 'Olha à tua volta. Com esse tesouro arranjava o telhado, e ainda sobrava para os vizinhos.', 'Porque é que não fui eu próprio à masmorra? Porque não consigo passar do portão da travessa. Não sei que raio tenho.'],
       desforra: ['Levaste-me a carta e sinto-me mais leve. Não digas a ninguém, que tenho uma fama a manter.', 'Se vires um homem de chapéu e óculos, diz-lhe que me desenhou mais gordo do que sou.'],
-      oeste: ['Mas uma noite destas vi passar um homem de chapéu e óculos, com um maço de cartas numa mão e uma cabra pela outra. Voltou sem a cabra e sem as cartas.'], // no portão da floresta
+      oeste: ['O homem de chapéu e óculos que me deu a carta? Vi-o passar uma noite destas, com um maço de cartas numa mão e uma cabra pela outra. Voltou sem nada.'], // no portão da floresta
     },
     // Rascunhos, por aprovar. A carta dela não é das que o Poeta deu: por isso ela não está presa, e não entra nas "onze" que ele diz faltarem
     padeira: {
@@ -939,7 +940,7 @@
     await abreCena(eu.dir);
     const diz = (t, o) => Cena.fala('Guarda', t, { busto: Evento.bustoGuarda, espelho: true, ...o });
     if (novo('segundo')) await antesDoDuelo(diz, 'Olha olha, quem anda aqui sem autorização. E cartas, temos? Vou querer ficar com elas!', 'segundo', { sinal: '!' });
-    if (await duela('segundo', diz, [0, 1], despede(diz, 'E eu que já contava ficar com as tuas cartas... Eu deixo-te passar, mas não contes isto a ninguém.', '', !sinais.segundo && 'A moura está ao fundo do túnel, depois do morto. Esse também desceu cá para a desafiar. Perdeu, e por cá ficou.'), 'segundo')) sinais.segundo = true; fechaCena();
+    if (await duela('segundo', diz, [0, 1], despede(diz, 'E eu que já contava ficar com as tuas cartas... Eu deixo-te passar, mas não contes isto a ninguém.', '', !sinais.segundo && 'Já vi muita gente descer atrás do que está ao fundo deste túnel. Voltar a subir é que ainda não vi ninguém.'), 'segundo')) sinais.segundo = true; fechaCena();
   }
   // em E9, a meio da linha direita, com a luz da Moura por trás, um morto-vivo
   const MORTO = { x: 10, y: 21 };
@@ -997,13 +998,13 @@
     const diz = (t, o) => Cena.fala('Bandido', t, { busto: Evento.bustoBandido, ...o });
     if (novo('bandido')) await Promise.all([Cena.fala('', 'Uma figura aproxima-se...', { segue: true }), passos(0.45, 0.75, 1.1)]);
     if (novo('bandido')) await antesDoDuelo(diz, 'Ora, ouvi dizer que alguém conseguiu ficar com o famoso tesouro da moura. Que tal um pequeno acordo? As tuas cartas todas e o dinheiro também!', 'bandido');
-    if (await duela('bandido', diz, [1, 0], despede(diz, 'Pelos vistos falhei a minha missão... O Zé Povinho manda-te os seus cumprimentos!', 'Zé Povinho? Cumprimentos?', 'É o meu patrão. Está na travessa, do outro lado do portão. E também tem uma carta com dono, como a da moura.'), 'bandido')) sinais.bandido = true; fechaCena();
+    if (await duela('bandido', diz, [1, 0], despede(diz, 'Pelos vistos falhei a minha missão... O Zé Povinho manda-te os seus cumprimentos!', 'Então é esse Zé Povinho que quer o tesouro...', 'É o meu patrão. Mora na travessa, do outro lado do portão, e quer o tesouro da moura para a gente pobre de lá.'), 'bandido')) sinais.bandido = true; fechaCena();
   }
   async function encontraBandido2() {
     await abreCena(3); // virado para o beco: o portão fica atrás dele
     const diz = (t, o) => Cena.fala('Bandido', t, { busto: Evento.bustoBandido2, ...o });
     if (novo('portao')) await antesDoDuelo(diz, 'Tu aí, anda cá!', 'bandido2');
-    if (await duela('portao', diz, [1, 1], despede(diz, 'És mais forte do que eu pensava! Avança pelo portão atrás de mim. Lá podes encontrar as respostas que procuras.', '', 'Foi um homem de chapéu e óculos que deu ao patrão a carta dele. Desde esse dia, o patrão nunca mais saiu da travessa.'), 'bandido2')) sinais.portao = true; fechaCena();
+    if (await duela('portao', diz, [1, 1], despede(diz, 'És mais forte do que eu pensava! Avança pelo portão atrás de mim. Lá podes encontrar as respostas que procuras.', '', 'O patrão manda-nos a nós porque não consegue sair da travessa. É assim desde que um homem de chapéu e óculos lhe deu uma carta.'), 'bandido2')) sinais.portao = true; fechaCena();
   }
   // O terceiro está em T20, logo a seguir ao portão, com o terceiro duelo da mesma etapa. Vencido, vai-se de vez, como os outros dois; quem vende cartas é a taberneira
   const BANDIDO3 = { x: 8, y: 43 };
@@ -1012,7 +1013,7 @@
     const diz = (t, o) => Cena.fala('Bandido', t, { busto: Evento.bustoBandido3, ...o });
     if (novo('bandido3')) { await Cena.fala('', 'Uma mão pousa sobre o teu ombro subitamente.', { segue: true }); await Cena.espera(700); }
     if (novo('bandido3')) await antesDoDuelo(diz, 'Encontrei o famoso craque das cartas. Conheço alguém que te quer ver, mas primeiro passas por mim!', 'bandido3');
-    if (await duela('bandido3', diz, [1, 2], despede(diz, 'Afinal tens a fama e o proveito! Podes abrir esta porta já aqui à direita. Mas se fosse a ti arranjava cartas melhores na taberna antes de continuar.', '', 'A porta é a da casa do Zé Povinho. Ele diz que quer o tesouro, mas o que lhe faz falta é poder sair dali. Só lhe ganhando a carta.'), 'bandido3')) sinais.bandido3 = true; fechaCena();
+    if (await duela('bandido3', diz, [1, 2], despede(diz, 'Afinal tens a fama e o proveito! Podes abrir esta porta já aqui à direita. Mas se fosse a ti arranjava cartas melhores na taberna antes de continuar.', '', 'A porta é a da casa do Zé Povinho. Ele vai jogar contigo pelo tesouro. Se lhe ganhares, levas a carta dele, que também tem dono.'), 'bandido3')) sinais.bandido3 = true; fechaCena();
   }
   // A taberneira vende cartas na taberna (V door 7), desde o começo e para sempre (Cena.loja, a Loja do jogo), joga partidas rápidas (Cena.partida: o "Praticar" do jogo, sem cartas a ganhar; as casas minadas só depois de o Zé Povinho as ensinar, os números iguais ainda não) e conversa. No fim de cada coisa volta a perguntar, até se sair. Só se joga já com cartas, que é o cão quem as traz
   async function encontraTaberneira() {
@@ -1033,16 +1034,18 @@
     if (novo('povinho')) {
       await Cena.fala('', 'Uma figura imponente olha-te nos olhos...');
       await diz('Desta vez apanhei-te.');
-      await diz('Fui eu que mandei aqueles bandidos atrás de ti e do tesouro da moura. Mas já vi que, para ficar bem feito, tenho de ser eu a tratar disto.');
-      await diz('Esta gente trabalha a vida toda e não tem nada. Esse tesouro fazia cá muita falta. Se eu ganhar, fica meu. As tuas cartas também!');
+      await diz('Fui eu que mandei aqueles três bandidos buscar-te o tesouro da moura. Falharam todos. Agora trato eu disto.');
+      await diz('Esta gente trabalha a vida toda e não tem nada. Esse tesouro dava para ajudar a travessa inteira.');
+      await diz('Se eu ganhar, o tesouro fica cá, para todos. Se ganhares tu, levas a minha carta.');
       await antesDoDuelo(diz, 'E agora acabaram-se os jogos limpos. Cuidado onde pousas as cartas, que esta mesa tem casas minadas.', 'povinho');
       await Cena.afasta(); await Cena.regras(['minas'], true);
     }
     if (await duela('povinho', diz, [1, 3, undefined, true], async () => {
       const primeira = !sinais.povinho;
       await diz('Pronto, deitaste-me abaixo. Mas amanhã já estou de pé outra vez, como sempre.');
-      if (primeira) await diz('E sabes que mais? Desde que me deram essa carta que não punha os pés fora da travessa. Agora já posso.');
-      if (primeira) await diz('Olha, vai ter comigo ao portão do fundo da travessa. Tenho a chave dele, e há lá uma coisa que precisas de saber.');
+      if (primeira) await diz('Ganhaste bem. O tesouro fica contigo, e a minha carta também.');
+      if (primeira) await diz('Espera... Sem ela, já sinto as pernas leves! Então era a carta que não me deixava sair da travessa. E eu sem saber!');
+      if (primeira) await diz('Fico a dever-te essa. Vai ter comigo ao portão do fundo da travessa. Tenho a chave, e abro-te o caminho para o resto das cartas.');
       await Cena.sai(); if (primeira) await Cena.fala('', 'Mais uma carta para o baralho. Quem as terá espalhado?'); await Cena.cala();
     }, 'povinho', 'Eu nunca me vou abaixo. Quero a desforra!')) sinais.povinho = true;
   }
@@ -1070,7 +1073,7 @@
     await abreCena(OESTE[2]);
     await Cena.fala('', 'O Zé Povinho vem pela rua fora, com uma chave na mão.', { segue: true }); await Cena.espera(900);
     await dizPovinho('Cá estás tu. Este portão dá para a floresta. Está fechado desde que as árvores começaram a rir sozinhas.');
-    await conversa(dizPovinho, 'Se queres o resto do baralho, é por aqui. Vai andando, que eu depois vou lá buscar-te.', ['Continuar'], [], 'povinho', 'oeste');
+    await conversa(dizPovinho, 'Na floresta há mais gente presa a uma carta, como eu estava. Vai andando, que eu depois vou lá buscar-te.', ['Continuar'], [], 'povinho', 'oeste');
     Sons.toca('trancada'); await Cena.sai(); await Cena.fala('', 'O portão está aberto.'); await Cena.cala();
     sinais.oeste = true; fechaCena(); // o Poeta já não passa aqui (utilizador, 29/12/2026)
   }
@@ -1096,7 +1099,7 @@
     aoChegar: (nome) => nome === 'viela' && (async () => { await Cena.fala('', 'É a tua primeira vez nas vielas desta cidade. Tens a sensação de que algo estranho se passa aqui...'); await Cena.cala(); }),
     estado: () => ({ eu, sinais, ouvidas, cena: Cena.estado(), floresta: salvo?.floresta, porto: salvo?.porto, castelo: salvo?.castelo, biblioteca: salvo?.biblioteca, cais: salvo?.cais, mapa }),
     livre: () => !cena && (!anim || !!anim.fim),
-    ocupa(sim) { if (!sim) return fechaCena(); cena = true; anim = null; larga(); clearTimeout(calar); ajuda.hidden = true; document.body.classList.add('cena'); },
+    ocupa(sim) { if (!sim) { if (porVir) { porVir = false; if (acontece()) return; } return fechaCena(); } cena = true; /* com alguém à espera não se guarda, como em qualquer cena: ao abrir o jogo já se estava do outro lado dele */ anim = null; larga(); clearTimeout(calar); ajuda.hidden = true; document.body.classList.add('cena'); },
     leva(nome) {
       const p = Livro.CHEGADA[nome]; if (!['viela', 'esgoto', 'travessa'].includes(nome)) return false;
       antes = null; Object.assign(eu, p); suja = true; if (sinais.moura && !sinais.manha && nome !== 'esgoto') { sinais.manha = true; saiu = agora; } return true; // sai-se do esgoto: amanhece, como pela porta

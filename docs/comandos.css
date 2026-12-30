@@ -1,0 +1,24 @@
+/* Onde ficam os comandos, igual em todos os mapas (utilizador, 29/12/2026): as quatro setas em cruz no canto de baixo da esquerda, todas à mesma distância do meio; no canto de baixo da direita, a lente (só a cidade a tem) e o livro.
+   O aspeto de cada botão está na sua página ou em corredores.css; o do livro, em livro.js. */
+:root {
+  --ilha-e: env(safe-area-inset-left, 0px); --ilha-d: env(safe-area-inset-right, 0px); --ilha-b: env(safe-area-inset-bottom, 0px); /* o que o telemóvel pede que se deixe livre */
+  --k: clamp(50px, min(16.5dvh, 16.5vw), 80px); --passo: calc(var(--k) + clamp(4px, 1.4dvh, 8px)); /* lado de um botão; de um ao seguinte */
+  --beira: clamp(12px, 3.6dvh, 28px);
+  /* o iPhone pede 59 px de cada lado, por causa da ilha, que fica a meio da altura. À direita só há botões em baixo, longe dela: vão para o canto. À esquerda a seta do meio passa-lhe ao lado */
+  --ke: max(var(--beira), calc(var(--ilha-e) - 8px)); --kd: max(var(--beira), calc(var(--ilha-d) - 44px)); --kb: max(var(--beira), var(--ilha-b));
+}
+#dedos [data-a] { position: fixed; width: var(--k); height: var(--k); }
+#dedos [data-a=frente] { left: calc(var(--ke) + var(--passo)); bottom: calc(var(--kb) + 2 * var(--passo)); }
+#dedos [data-a=esquerda] { left: var(--ke); bottom: calc(var(--kb) + var(--passo)); }
+#dedos [data-a=direita] { left: calc(var(--ke) + 2 * var(--passo)); bottom: calc(var(--kb) + var(--passo)); }
+#dedos [data-a=tras] { left: calc(var(--ke) + var(--passo)); bottom: var(--kb); }
+/* a lente e o livro são maiores do que --k porque o desenho não enche o quadrado: assim parecem do tamanho das setas (utilizador) */
+#dedos [data-a=observa] { --lente: calc(var(--k) * 1.12); right: var(--kd); bottom: var(--kb); width: var(--lente); height: var(--lente); }
+
+/* o livro, ao lado da lente, onde a há */
+body #livro-abre { top: auto; right: var(--kd); bottom: var(--kb); width: calc(var(--k) * 1.1); height: calc(var(--k) * 1.26); }
+body:has(#dedos [data-a=observa]) #livro-abre { right: calc(var(--kd) + var(--k) * 1.12 + 10px); }
+body #livro-abre img { height: 100%; }
+
+/* telemóvel ao alto (só a cidade pede para o rodar): os botões medem-se pela largura, para o livro não tapar a seta da direita, e o aviso fica por cima da cruz */
+@media (orientation: portrait) { body #ajuda { bottom: calc(var(--kb) + 3 * var(--passo) + 10px); } }

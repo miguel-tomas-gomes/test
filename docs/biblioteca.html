@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="icone-180.png">
 <meta name="apple-mobile-web-app-title" content="Duelo Lusitano">
 <meta name="theme-color" content="#000000">
-<link rel="stylesheet" href="duelo-lusitano/jogo/cenas.css"><link rel="stylesheet" href="bussola.css">
+<link rel="stylesheet" href="duelo-lusitano/jogo/cenas.css"><link rel="stylesheet" href="bussola.css"><link rel="stylesheet" href="comandos.css">
 <style>
   html, body { margin: 0; height: 100%; background: #211616; overflow: hidden; }
   /* só para o que é desta página: as falas e o duelo (#cenas) trazem o seu próprio aspeto */
@@ -21,11 +21,7 @@
   #ajuda { left: 50%; bottom: 20px; transform: translateX(-50%); padding: 8px 16px; pointer-events: none; text-align: center; width: max-content; max-width: 80vw; }
   #ajuda[hidden], #dedos[hidden] { display: none; }
   @media (max-width: 760px) and (pointer: coarse) { #ajuda { bottom: 160px; } }
-  #dedos button { width: 58px; height: 58px; font-size: 24px; touch-action: none; user-select: none; -webkit-user-select: none; }
-  #dedos .e { left: calc(16px + env(safe-area-inset-left)); bottom: 20px; }
-  #dedos .d { left: calc(84px + env(safe-area-inset-left)); bottom: 20px; }
-  #dedos .f { right: calc(16px + env(safe-area-inset-right)); bottom: 88px; }
-  #dedos .t { right: calc(16px + env(safe-area-inset-right)); bottom: 20px; }
+  #dedos button { padding: 0; font-size: calc(var(--k) * .42); touch-action: none; user-select: none; -webkit-user-select: none; }
   #c { transition: filter .6s, transform .6s; } .bau-perto #c { filter: blur(10px); transform: scale(1.06); } :is(.bau-perto, .cena) :is(#dedos, #ajuda) { display: none; }
   /* preto até estar tudo lido, como em castelo.html */
   #negro { position: fixed; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center; background: #000; font: 600 22px 'Cinzel', Georgia, serif; } #negro p { margin: 0; }
@@ -74,6 +70,7 @@
 <script src="livro.js"></script>
 <script src="solidos.js"></script>
 <script src="contorno.js"></script>
+<script src="deitar.js"></script>
 <script src="bussola.js"></script>
 <script src="biblioteca.js"></script>
 <script>
