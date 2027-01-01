@@ -81,9 +81,9 @@
   const DIR = [[0, -1], [1, 0], [0, 1], [-1, 0]], L = MAPA[0].length, A = MAPA.length;
   const letra = (x, z) => (MAPA[z] || '')[x] || '#', livre = (x, z) => letra(x, z) === '.', aberto = (x, z) => letra(x, z) !== '#';
   const negro = document.getElementById('negro'), JOGO = !!(negro && window.Cena); // só em biblioteca.html
-  const cv = document.getElementById('c'), ajuda = document.getElementById('ajuda'), rumo = document.getElementById('rumo'), poeBussola = window.Bussola?.(INICIO.dir), dedos = document.getElementById('dedos');
+  const cv = document.getElementById('c'), ajuda = document.getElementById('ajuda'), rumo = document.getElementById('rumo'), poeBussola = window.Bussola?.(INICIO.dir);
   const gl = cv.getContext('webgl', { alpha: false, antialias: true });
-  if (!gl) { ajuda.textContent = 'Este navegador não consegue mostrar a biblioteca (falta WebGL).'; return; }
+  if (!gl) { ajuda.textContent = 'Este navegador não consegue mostrar a biblioteca (falta WebGL).'; ajuda.hidden = false; document.getElementById('negro')?.remove(); return; }
 
   // ---------- desenho em 3D ----------
   // a luz é calculada uma só vez, canto a canto (luzEm), e segue com os vértices
@@ -350,27 +350,35 @@
   const v = new Float32Array((vivos.length + lumes.length) * 6 * Q); // os vértices de cada desenho: sempre a mesma memória
   const eu = { ...INICIO }; // y do mapa = z
   const clarao = document.getElementById('clarao'), POETA = INIMIGOS[INIMIGOS.length - 1]; let venceu = false, gira = null; // venceu: já se venceu o Poeta; gira: quando começou a esfera a girar
-  let vim = null, agora = 0, anim = null, segura = null, suja = true, passos = 0, pintado = 0, cena = JOGO, pe = false; // vim: de onde se veio (recua); cena: ninguém manda em quem anda; com duelo começa assim, até tudo estar pronto
+  let vim = null, agora = 0, anim = null, segura = null, suja = true, pintado = 0, cena = JOGO, pe = false; // vim: de onde se veio (recua); cena: ninguém manda em quem anda; com duelo começa assim, até tudo estar pronto
   const calmo = matchMedia('(prefers-reduced-motion: reduce)');
   const comeca = (o) => { anim = { t0: anim && anim.fim ? anim.fim : agora, ...o }; if (calmo.matches) anim.dur = 1; };
   function vira(s) { if (!anim || anim.fim) comeca({ dur: 240, gira: s }); }
   function anda(s) {
     if (anim && !anim.fim) return;
     const d = s > 0 ? eu.dir : (eu.dir + 2) % 4, x = eu.x + DIR[d][0], y = eu.y + DIR[d][1];
-    if (livre(x, y)) { comeca({ dur: 380, x, y }); window.Sons?.toca('tapete', (pe = !pe)); if (++passos === 3) ajuda.hidden = true; return; }
+    if (livre(x, y)) { comeca({ dur: 380, x, y }); window.Sons?.toca('tapete', (pe = !pe)); return; }
     segura = null; comeca({ dur: 140, bate: s });
   }
+  // a lente, como em corredores.js: só se vê com alguma coisa à frente que se possa fazer ou não. alvo = o que ela faz aqui, ou null
+  const diante = (s, dir) => (s.x === eu.x + DIR[eu.dir][0] && s.y === eu.y + DIR[eu.dir][1]) || (eu.dir === dir && s.x === eu.x && s.y === eu.y); // está na casa em frente; ou nesta, encostado ao lado 'dir', e é para lá que se olha
+  const fundo = (b) => (DIR.findIndex(([a, c]) => livre(b.x + a, b.y + c)) + 2) % 4; // o lado a que um baú está encostado
+  function alvo() { // aqui só os baús: o Poeta não tem desforra, e a esfera gira sozinha
+    const b = BAUS.find((b) => !b.aberto && diante(b, fundo(b))); if (b && (JOGO || perto)) return () => (JOGO ? abreBau(b) : encontraBau(b));
+    return null;
+  }
+  function observa() { segura = null; if (anim && !anim.fim) return; const f = alvo(); if (f) f(); }
   function avanca() {
     if (!anim) return;
     suja = true;
     if (agora - anim.t0 < anim.dur) return;
     const a = anim;
     if (a.gira) eu.dir = (eu.dir + a.gira + 4) % 4;
-    if ('x' in a) { vim = { ...eu }; eu.x = a.x; eu.y = a.y; } if ('x' in a && !a.recua) { const b = BAUS.find((b) => b.x === a.x && b.y === a.y); if (b && JOGO) abreBau(b); else if (b && !b.aberto && perto) encontraBau(b); if (JOGO && !venceu && a.x === POETA.x && a.y === POETA.y) encontraPoeta(); }
+    if ('x' in a) { vim = { ...eu }; eu.x = a.x; eu.y = a.y; } if ('x' in a && !a.recua) { if (JOGO && !venceu && a.x === POETA.x && a.y === POETA.y) encontraPoeta(); }
     if (JOGO && !cena) guarda();
     anim = { fim: agora - (a.t0 + a.dur) < 60 ? a.t0 + a.dur : agora }; // com a tecla premida o passo seguinte não soluça
-    if (segura) segura();
-    if (anim.fim) anim = null;
+    const f = pedidas.shift() || segura; if (f) f();
+    if (anim?.fim) anim = null;
   }
 
   // ---------- o Poeta ----------
@@ -439,7 +447,7 @@
     });
     if (window.Livro) Livro.prepara({
       aqui: () => 'biblioteca', acabou: () => !!trazido?.cais?.adamastor, marca(m) { trazido.mapa = m; }, estado: () => trazido && estado(), livre: () => !cena && (!anim || !!anim.fim),
-      ocupa(sim) { cena = sim; if (sim) { anim = null; larga(); ajuda.hidden = true; } document.body.classList.toggle('cena', sim); suja = true; if (!sim) { ajuda.hidden = passos > 2; guarda(); } },
+      ocupa(sim) { cena = sim; if (sim) { anim = null; larga(); ajuda.hidden = true; } document.body.classList.toggle('cena', sim); suja = true; if (!sim) { guarda(); } },
     }); // o livro do mapa (livro.js)
     cena = false; negro.classList.add('abre'); guarda(); window.Livro?.chega(); return true;
   }
@@ -573,31 +581,8 @@
     const nome = ['Norte', 'Este', 'Sul', 'Oeste'][(eu.dir - INICIO.dir + 4) % 4]; if (rumo.textContent !== nome) rumo.textContent = nome;
   }
 
-  // ---------- comandos (iguais aos da floresta e do castelo) ----------
-  const ACAO = { frente: () => anda(1), tras: () => anda(-1), esquerda: () => vira(-1), direita: () => vira(1) };
-  const TEC = { ArrowUp: 'frente', w: 'frente', ArrowDown: 'tras', s: 'tras', ArrowLeft: 'esquerda', a: 'esquerda', ArrowRight: 'direita', d: 'direita' };
-  const tecla = (e) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
-  let premida = null;
-  const larga = () => { segura = null; premida = null; };
-  const faz = (a) => { window.Voz?.acorda(); if (cena) return; segura = ACAO[a]; segura(); };
-  addEventListener('keydown', (e) => {
-    const a = TEC[tecla(e)]; if (cena || !a || e.ctrlKey || e.metaKey || e.altKey) return;
-    e.preventDefault(); if (e.repeat) return;
-    dedos.hidden = true; premida = tecla(e); faz(a);
-  });
-  addEventListener('keyup', (e) => { if (tecla(e) === premida) larga(); });
-  const comDedo = () => { dedos.hidden = false; if (!passos) ajuda.textContent = 'Usa as setas para andar.'; };
-  if (matchMedia('(pointer: coarse)').matches) comDedo();
-  cv.addEventListener('pointerdown', (e) => {
-    e.preventDefault(); if (e.pointerType !== 'mouse') comDedo();
-    const x = e.clientX / innerWidth; faz(x < 0.28 ? 'esquerda' : x > 0.72 ? 'direita' : 'frente');
-  });
-  dedos.querySelectorAll('button').forEach((b) => {
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); faz(b.dataset.a); });
-    b.addEventListener('click', (e) => { if (e.detail === 0) { faz(b.dataset.a); larga(); } }); // teclado ou leitor de ecrã
-  });
-  for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, larga);
-  addEventListener('contextmenu', (e) => { if (e.target === cv || e.target.closest('#dedos')) e.preventDefault(); });
+  // ---------- comandos (os da Viela: comandos.js) ----------
+  const pedidas = [], larga = Comandos({ cv, pedidas, acoes: { frente: () => anda(1), tras: () => anda(-1), esquerda: () => vira(-1), direita: () => vira(1), observa }, emCena: () => cena, passo: () => anim, segura(f) { segura = f; } });
   cv.addEventListener('webglcontextlost', (e) => e.preventDefault());
   cv.addEventListener('webglcontextrestored', () => location.reload());
 
@@ -608,7 +593,7 @@
   }
   window.EXPERIMENTA?.({ AJUSTE, muda(o) { Object.assign(AJUSTE, o); suja = true; }, vai(x, y, dir) { Object.assign(eu, { x, y, dir }); anim = null; suja = true; } }); // só em biblioteca-luz.html; no jogo não existe
   const SILENCIO = {}; // o órgão cala-se com o branco
-  const quadro = (t) => { agora = t; requestAnimationFrame(quadro); if (JOGO && Cena.tapada()) return Sons.ambiente(0, 0, null); // no duelo a biblioteca não se vê nem se ouve
+  const quadro = (t) => { agora = t; requestAnimationFrame(quadro); Comandos.mostraLente(!cena && (!anim || !!anim.fim || !!anim.bate) && !!alvo()); if (JOGO && Cena.tapada()) return Sons.ambiente(0, 0, null); // no duelo a biblioteca não se vê nem se ouve
     window.Sons?.ambiente(0, 0, gira && gira.k > CENA.branco[0] ? SILENCIO : AMBIENTE); avanca(); naEsfera(); desenha(); };
   requestAnimationFrame(quadro);
 })();

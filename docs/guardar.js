@@ -11,8 +11,8 @@
     try { localStorage.setItem(CHAVE, decodeURIComponent(location.hash.slice(6))); } catch { /* não deixa guardar */ }
     try { history.replaceState(null, '', location.pathname + location.search); } catch { /* fica na morada */ }
   }
-  // Online, a morada fica sempre a da pasta do jogo: depois de a página arrancar (já leu o que precisava da morada), tira-se-lhe o nome do ficheiro. Recarregar volta à cidade, que leva logo à cena guardada. Em ficheiro (file:) e a experimentar (#dev=) fica como está.
-  if (/^https?:$/.test(location.protocol) && !aExperimentar()) addEventListener('load', () => setTimeout(() => { try { history.replaceState(null, '', location.pathname.replace(/[^/]*$/, '') + location.search + location.hash); } catch { /* fica na morada */ } }, 1500));
+  // Na aplicação cada página está dentro da moldura do palco.html, e a morada é sempre a da pasta do jogo: antes de mudar, pede-se-lhe a cortina, branca se se vai para o cais (adamastor.html). Sozinhas, as páginas mudam como dantes
+  const muda = (morada) => { try { if (parent !== self) parent.Palco?.sobe(morada.startsWith('adamastor.html')); } catch { /* a moldura não é do jogo */ } location.replace(morada); };
   window.Guarda = {
     aChegar: false, veio: false, // a caminho da chegada; acabado de vir dela, num jogo novo
     /** Num jogo novo vê-se primeiro a chegada de noite ('pagina', chegada.html), que no fim volta à cidade com #chegada na morada. Chamada em corredores.html antes de se ler o resto, para não se ler a cidade duas vezes. */
@@ -32,9 +32,9 @@
     },
     /** Passa à outra página com o jogo como fica em `s`; sem `s`, não se guarda nada. `ponto` = para onde vai quem anda a experimentar (dev.js). Não deixa a página de onde se sai no "voltar atrás", senão ela voltava com o jogo antigo. */
     vai(pagina, s, ponto) {
-      if (aExperimentar()) return location.replace(pagina + '#dev=' + ponto);
+      if (aExperimentar()) return muda(pagina + '#dev=' + ponto);
       if (s) this.poe(s);
-      location.replace(pagina + (s && location.protocol === 'file:' ? '#jogo=' + encodeURIComponent(JSON.stringify({ v: 1, ...s })) : ''));
+      muda(pagina + (s && location.protocol === 'file:' ? '#jogo=' + encodeURIComponent(JSON.stringify({ v: 1, ...s })) : ''));
     },
     apaga() { try { localStorage.removeItem(CHAVE); } catch { /* não havia onde guardar */ } },
   };

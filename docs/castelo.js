@@ -80,10 +80,10 @@
   const DIR = [[0, -1], [1, 0], [0, 1], [-1, 0]], L = MAPA[0].length, A = MAPA.length;
   const livre = (x, z) => (MAPA[z] || '')[x] === '.';
   const CHEIO = Uint8Array.from([...MAPA.join('')].map((c) => (c === '.' ? 0 : 1)));
-  const cv = document.getElementById('c'), ajuda = document.getElementById('ajuda'), rumo = document.getElementById('rumo'), poeBussola = window.Bussola?.(INICIO.dir), dedos = document.getElementById('dedos');
+  const cv = document.getElementById('c'), ajuda = document.getElementById('ajuda'), rumo = document.getElementById('rumo'), poeBussola = window.Bussola?.(INICIO.dir);
   const negro = document.getElementById('negro'), JOGO = !!(negro && window.Cena && window.Guarda); // só em castelo.html
   const gl = cv.getContext('webgl', { alpha: false, antialias: true });
-  if (!gl) { ajuda.textContent = 'Este navegador não consegue mostrar o castelo (falta WebGL).'; return; }
+  if (!gl) { ajuda.textContent = 'Este navegador não consegue mostrar o castelo (falta WebGL).'; ajuda.hidden = false; document.getElementById('negro')?.remove(); return; }
 
   // ---------- desenho em 3D ----------
   // a luz é calculada uma só vez, canto a canto (luzEm), e segue com os vértices
@@ -395,28 +395,37 @@
   // ---------- andar ----------
   const v = new Float32Array((vivos.length + lumes.length) * 6 * Q); // os vértices de cada desenho: sempre a mesma memória
   const eu = { ...INICIO }; // y do mapa = z
-  let vim = null, agora = 0, anim = null, segura = null, suja = true, passos = 0, pintado = 0, cena = JOGO, pe = false; // vim: de onde se veio (recua); cena: ninguém manda em quem anda; no jogo começa assim, até tudo estar pronto
+  let vim = null, agora = 0, anim = null, segura = null, suja = true, pintado = 0, cena = JOGO, pe = false; // vim: de onde se veio (recua); cena: ninguém manda em quem anda; no jogo começa assim, até tudo estar pronto
   const calmo = matchMedia('(prefers-reduced-motion: reduce)');
   const comeca = (o) => { anim = { t0: anim && anim.fim ? anim.fim : agora, ...o }; if (calmo.matches) anim.dur = 1; };
   function vira(s) { if (!anim || anim.fim) comeca({ dur: 240, gira: s }); }
   function anda(s) {
     if (anim && !anim.fim) return;
     const d = s > 0 ? eu.dir : (eu.dir + 2) % 4, x = eu.x + DIR[d][0], y = eu.y + DIR[d][1];
-    if (livre(x, y)) { comeca({ dur: 380, x, y }); window.Sons?.toca('passada', (pe = !pe), SOM.passos); if (++passos === 3) ajuda.hidden = true; return; }
+    if (livre(x, y)) { comeca({ dur: 380, x, y }); window.Sons?.toca('passada', (pe = !pe), SOM.passos); return; }
     if (JOGO && s > 0 && d === 0 && eu.x === CHEFE.x && eu.y === CHEFE.y && CHEFE.vencido) return void passaPorta();
     segura = null; comeca({ dur: 140, bate: s });
   }
+  // a lente, como em corredores.js: só se vê com alguma coisa à frente que se possa fazer ou não. alvo = o que ela faz aqui, ou null
+  const diante = (s, dir) => (s.x === eu.x + DIR[eu.dir][0] && s.y === eu.y + DIR[eu.dir][1]) || (eu.dir === dir && s.x === eu.x && s.y === eu.y); // está na casa em frente; ou nesta, encostado ao lado 'dir', e é para lá que se olha
+  const fundo = (b) => (DIR.findIndex(([a, c]) => livre(b.x + a, b.y + c)) + 2) % 4; // o lado a que um baú está encostado
+  function alvo() {
+    if (JOGO && CHEFE.vencido && eu.dir === 0 && eu.x === CHEFE.x && eu.y === CHEFE.y) return () => anda(1); // a porta grande
+    const b = BAUS.find((b) => !b.aberto && diante(b, fundo(b))); if (b && (JOGO || perto)) return () => (JOGO ? abreBau(b) : encontraBau(b));
+    const i = JOGO && INIMIGOS.find((i) => i.vencido && diante(i, ENCONTROS[i.quem].dir)); return i ? () => encontra(i) : null; // já vencido: só se volta a falar com ele pela lente
+  }
+  function observa() { segura = null; if (anim && !anim.fim) return; const f = alvo(); if (f) f(); }
   function avanca() {
     if (!anim) return;
     suja = true;
     if (agora - anim.t0 < anim.dur) return;
     const a = anim;
     if (a.gira) eu.dir = (eu.dir + a.gira + 4) % 4;
-    if ('x' in a) { vim = { ...eu }; eu.x = a.x; eu.y = a.y; } if ('x' in a && !a.recua) { const b = BAUS.find((b) => b.x === a.x && b.y === a.y); if (JOGO) { const i = INIMIGOS.find((i) => i.x === a.x && i.y === a.y); if (b) abreBau(b); else if (i) encontra(i); } else if (b && !b.aberto && perto) encontraBau(b); }
+    if ('x' in a) { vim = { ...eu }; eu.x = a.x; eu.y = a.y; } if ('x' in a && !a.recua) { const i = JOGO && INIMIGOS.find((i) => i.x === a.x && i.y === a.y && !i.vencido); if (i) encontra(i); }
     if (JOGO && !cena) guarda();
     anim = { fim: agora - (a.t0 + a.dur) < 60 ? a.t0 + a.dur : agora }; // com a tecla premida o passo seguinte não soluça
-    if (segura) segura();
-    if (anim.fim) anim = null;
+    const f = pedidas.shift() || segura; if (f) f();
+    if (anim?.fim) anim = null;
   }
 
   // ---------- os baús das páginas de experiências, sem prémio; os do jogo estão em abreBau ----------
@@ -442,25 +451,25 @@
   // ---------- o jogo: baús, quem se encontra, o que se guarda ----------
   // Tudo como em porto.js e floresta.js, que explicam as regras. Os duelos são os da quinta etapa da campanha, A História (4, a contar do 0), com casas minadas e números iguais; k = o duelo (3 = chefe). A mão e o prémio de cada um estão em INIMIGOS; os guardas não os têm: jogam com mãos à sorte e dão uma carta à escolha entre três
   // Falas: rascunhos, por aprovar. primeira e desforra = o que diz no botão "Falar", cada fala uma só vez; perdeu, à vez, e empate = quando quem joga não ganha
-  // busto: a figura do peito para cima, em Evento. Os dois guardas ainda não têm a sua: usa-se o vulto (prepara; utilizador, 29/12/2026)
+  // busto: a figura do peito para cima, em Evento. As dos dois guardas são as dos dois do esgoto: o guarda e o de barba, que lá dorme (utilizador, 31/12/2026), de personagens-dados.js. espelho: virada ao contrário, como lá
   const ENCONTROS = {
     guarda1: {
-      nome: 'Guarda', busto: 'bustoGuardaCastelo1', k: 0,
+      nome: 'Guarda', busto: 'bustoGuarda', espelho: true, k: 0,
       chega: 'Uma figura sai da sombra da muralha.',
       falas: [['Alto! Daqui ninguém passa sem ordem de D. Afonso Henriques.', '!']],
       desafio: 'Não trazes ordem nenhuma, pois não? Trazes cartas. Também serve. Joga!',
       perdeu: ['Esta muralha aguentou cercos inteiros. Tu nem chegaste a arranhá-la.', 'Volta quando souberes jogar. Ou não voltes, que eu durmo melhor.'], empate: 'Empate. Ordens são ordens: quem empata fica do lado de fora.',
-      perde: ['Passa. Se alguém perguntar, eu estava a olhar para o outro lado.', 'Se vens pela carta do rei, ele está lá ao fundo, em frente da porta grande. A mãe dele também tem uma, e vais dar com ela primeiro.'],
+      perde: ['Passa. Se alguém perguntar, eu estava a olhar para o outro lado.', 'Se vens pela carta do rei, ele está lá ao fundo. Mas antes dele ainda há outra carta com dono.'],
       primeira: ['Fico aqui a noite toda, a guardar uma porta que nunca vi aberta. Não pergunto. Pagam-me para não perguntar.', 'Os tambores tocam todas as noites. Não é para a guerra. É para ninguém adormecer.'],
       desforra: ['O outro guarda diz que também perdeu. Assim já não fico mal visto sozinho.'],
     },
     guarda2: {
-      nome: 'Guarda', busto: 'bustoGuardaCastelo2', k: 1,
+      nome: 'Guarda', busto: 'bustoDorminhoco', k: 1,
       chega: 'Outra figura espera-te no meio do corredor. Já sabia que vinhas.',
       falas: [['Passaste pelo meu colega? Ele adormece em pé. Eu não.']],
       desafio: 'Mais dez passos e davas com a mãe do rei. Acredita, estou a fazer-te um favor. Joga!',
       perdeu: ['Nem precisei de pousar a lança.', 'Já vi portas fechadas com mais imaginação do que tu.'], empate: 'Empate. Nem eu te prendo, nem tu passas. Vamos ficar aqui até de manhã?',
-      perde: ['Está bem, avança. Mas a D. Teresa não te vai receber com a minha simpatia.', 'E não penses que o rei guarda a porta por causa de ladrões. A última pessoa que passou por ela nunca mais voltou.'],
+      perde: ['Está bem, avança. Mas a mãe do rei não te vai receber com a minha simpatia.', 'E o rei ainda menos. Passa as noites acordado e não diz a ninguém porquê.'],
       primeira: ['O rei quase não dorme. Fica em frente da porta, de espada na mão, a olhar para ela.', 'Dizem que ele tem medo de alguma coisa. Eu cá não digo nada.'],
       desforra: ['Voltaste? O meu colega ganhou a aposta. Eu disse que não tinhas coragem.'],
     },
@@ -470,7 +479,7 @@
       falas: [['Eu assinava como rainha muito antes de o meu filho pensar em ser rei. Não te esqueças disso quando falares comigo.']],
       desafio: 'Perdi um condado para o meu próprio filho. Não vou perder mais nada esta noite. Joga!',
       perdeu: ['Em São Mamede, ao menos, perdi contra um exército. Tu perdeste contra cinco cartas.', 'O meu filho também era teimoso. Mas ele ganhava.'], empate: 'Empate. Nem eu fico com o condado, nem tu com a coroa.',
-      perde: ['Mais uma batalha perdida. Já devia estar habituada. Leva a minha carta e vai ter com o meu filho.', 'Ele guarda a porta, e a carta prende-o a ela. Se lha ganhares, talvez finalmente consiga dormir.'],
+      perde: ['Mais uma batalha perdida. Já devia estar habituada.', 'Leva a minha carta e vai ter com o meu filho.', 'Desde que tem a carta dele, nunca mais descansou. Se lha ganhares, talvez finalmente durma.'],
       primeira: ['Falam sempre da mãe que perdeu a batalha. Nunca falam dos anos em que governei sozinha.', 'O Afonso não me deixa chegar perto daquela porta. Diz que é para meu bem. Foi o que eu lhe dizia em pequeno.'],
       desforra: ['Se o vires, diz-lhe que durma. Não digas que fui eu que mandei.'],
     },
@@ -480,7 +489,7 @@
       falas: [['Fiz um reino com a espada, terra a terra, castelo a castelo. Para chegares até mim, tiveste de passar pelos meus.', '!']],
       desafio: 'Nem a minha própria mãe me impediu de ser rei. Pensas que um punhado de cartas me vai deter?',
       perdeu: ['Um reino não se ganha com sorte. E tu nem sorte trouxeste.', 'Volta para trás, enquanto a porta está fechada. É o melhor conselho que te posso dar.'], empate: 'Empate. A porta continua fechada. Por mim, está bem assim.',
-      perde: ['Venceste-me com honra. Leva a minha carta. Eu não guardava um reino. Guardava uma porta.', 'Atrás dela há uma esfera que te leva ao Adamastor. O último a usá-la foi um rei. Nunca mais voltou.', 'Se mesmo assim queres ir, já não te posso impedir. O fim do mar chama por ti.'],
+      perde: ['Venceste-me com honra.', 'Leva a minha carta. Eu não guardava um reino. Guardava uma porta.', 'Atrás dela está o caminho para o Adamastor. O último a passar por ela foi um rei. Nunca mais voltou.', 'Se mesmo assim queres ir, já não te posso impedir. O fim do mar chama por ti.'],
       primeira: ['Toda a gente me pergunta como se faz um reino. Ninguém me pergunta o que se faz para o manter a dormir em paz.', 'Um homem de chapéu e óculos já me pediu que abrisse esta porta. Pediu com muito bons modos. Disse-lhe que não com os mesmos.'],
       desforra: ['Já não tenho a carta, mas continuo aqui. É o costume.'],
     },
@@ -525,9 +534,9 @@
     while (anim && !anim.fim) await espera(30);
   }
   async function encontra(i) {
-    const o = ENCONTROS[i.quem], diz = (t, mais) => { esconde(i.s, true); return Cena.fala(o.nome, t, { busto: Evento[o.busto], ...mais }); }, saiu = 'castelo saiu ' + i.quem, novo = !i.vencido && !ouvidas[saiu]; // saiu, em ouvidas: já se saiu sem lhe ganhar; não repete a conversa
+    const o = ENCONTROS[i.quem], diz = (t, mais) => { esconde(i.s, true); return Cena.fala(o.nome, t, { busto: Evento[o.busto], espelho: o.espelho, ...mais }); }, saiu = 'castelo saiu ' + i.quem, novo = !i.vencido && !ouvidas[saiu]; // saiu, em ouvidas: já se saiu sem lhe ganhar; não repete a conversa
     entraCena();
-    if ('dir' in o) while (eu.dir !== o.dir) { if (!anim) vira((o.dir - eu.dir + 4) % 4 === 1 ? 1 : -1); await espera(30); }
+    if ('dir' in o && !i.vencido) while (eu.dir !== o.dir) { if (!anim) vira((o.dir - eu.dir + 4) % 4 === 1 ? 1 : -1); await espera(30); }
     const conversa = async (texto, antes, depois, vez) => { // como em floresta.js: devolve o número da resposta, sem contar com o "Falar"
       const falas = o[vez] || [], chave = 'castelo ' + i.quem + ' ' + vez;
       for (;;) {
@@ -570,7 +579,7 @@
     });
     if (window.Livro) Livro.prepara({
       aqui: () => 'castelo', acabou: () => !!trazido?.cais?.adamastor, marca(m) { trazido.mapa = m; }, estado: () => trazido && estado(), livre: () => !cena && (!anim || !!anim.fim),
-      ocupa(sim) { cena = sim; if (sim) { anim = null; larga(); ajuda.hidden = true; } document.body.classList.toggle('cena', sim); suja = true; if (!sim) { ajuda.hidden = passos > 2; guarda(); } },
+      ocupa(sim) { cena = sim; if (sim) { anim = null; larga(); ajuda.hidden = true; } document.body.classList.toggle('cena', sim); suja = true; if (!sim) { guarda(); } },
     }); // o livro do mapa (livro.js)
     cena = false; negro.classList.add('abre'); guarda(); window.Livro?.chega(); return true;
   }
@@ -662,31 +671,8 @@
     const nome = ['Norte', 'Este', 'Sul', 'Oeste'][(eu.dir - INICIO.dir + 4) % 4]; if (rumo.textContent !== nome) rumo.textContent = nome;
   }
 
-  // ---------- comandos (iguais aos da floresta) ----------
-  const ACAO = { frente: () => anda(1), tras: () => anda(-1), esquerda: () => vira(-1), direita: () => vira(1) };
-  const TEC = { ArrowUp: 'frente', w: 'frente', ArrowDown: 'tras', s: 'tras', ArrowLeft: 'esquerda', a: 'esquerda', ArrowRight: 'direita', d: 'direita' };
-  const tecla = (e) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
-  let premida = null;
-  const larga = () => { segura = null; premida = null; };
-  const faz = (a) => { window.Voz?.acorda(); if (cena) return; segura = ACAO[a]; segura(); };
-  addEventListener('keydown', (e) => {
-    const a = TEC[tecla(e)]; if (cena || !a || e.ctrlKey || e.metaKey || e.altKey) return;
-    e.preventDefault(); if (e.repeat) return;
-    dedos.hidden = true; premida = tecla(e); faz(a);
-  });
-  addEventListener('keyup', (e) => { if (tecla(e) === premida) larga(); });
-  const comDedo = () => { dedos.hidden = false; if (!passos) ajuda.textContent = 'Usa as setas para andar.'; };
-  if (matchMedia('(pointer: coarse)').matches) comDedo();
-  cv.addEventListener('pointerdown', (e) => {
-    e.preventDefault(); if (e.pointerType !== 'mouse') comDedo();
-    const x = e.clientX / innerWidth; faz(x < 0.28 ? 'esquerda' : x > 0.72 ? 'direita' : 'frente');
-  });
-  dedos.querySelectorAll('button').forEach((b) => {
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); faz(b.dataset.a); });
-    b.addEventListener('click', (e) => { if (e.detail === 0) { faz(b.dataset.a); larga(); } }); // teclado ou leitor de ecrã
-  });
-  for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, larga);
-  addEventListener('contextmenu', (e) => { if (e.target === cv || e.target.closest('#dedos')) e.preventDefault(); });
+  // ---------- comandos (os da Viela: comandos.js) ----------
+  const pedidas = [], larga = Comandos({ cv, pedidas, acoes: { frente: () => anda(1), tras: () => anda(-1), esquerda: () => vira(-1), direita: () => vira(1), observa }, emCena: () => cena, passo: () => anim, segura(f) { segura = f; } });
   cv.addEventListener('webglcontextlost', (e) => e.preventDefault());
   cv.addEventListener('webglcontextrestored', () => location.reload());
 
@@ -702,7 +688,7 @@
       gl.deleteTexture(tex.laje); gl.deleteTexture(tex.alt_laje); tex.laje = textura(a, true, true); tex.alt_laje = altura(b, true); suja = true;
     },
   });
-  const quadro = (t) => { agora = t; requestAnimationFrame(quadro); if (JOGO && Cena.tapada()) return Sons.ambiente(0, 0, null); // no duelo o castelo não se vê nem se ouve
+  const quadro = (t) => { agora = t; requestAnimationFrame(quadro); Comandos.mostraLente(!cena && (!anim || !!anim.fim || !!anim.bate) && !!alvo()); if (JOGO && Cena.tapada()) return Sons.ambiente(0, 0, null); // no duelo o castelo não se vê nem se ouve
     window.Sons?.ambiente(0, 0, AMBIENTE); avanca(); desenha(); };
   requestAnimationFrame(quadro);
 })();

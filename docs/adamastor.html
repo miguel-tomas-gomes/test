@@ -1,15 +1,12 @@
 <!doctype html>
-<html lang="pt" data-cidade="./">
+<html lang="pt" data-cidade="cidade.html">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Duelo Lusitano</title>
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icone-180.png">
-<link rel="apple-touch-icon" href="icone-180.png">
-<meta name="apple-mobile-web-app-title" content="Duelo Lusitano">
-<meta name="theme-color" content="#000000">
-<link rel="stylesheet" href="duelo-lusitano/jogo/cenas.css">
+<script>if (parent === self) location.replace('./'); else parent.Palco.entra(self);</script>
+<link rel="stylesheet" href="duelo-lusitano/jogo/cenas.css"><link rel="stylesheet" href="corredores.css"><link rel="stylesheet" href="comandos.css">
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
@@ -21,8 +18,7 @@
   .botao { font: 16px/1.3 system-ui, sans-serif; color: #f1e4c6; background: #4a222b; border: 1px solid #b59449; border-radius: 3px; padding: 9px 20px; cursor: pointer; }
   .botao:hover { background: #6a3440; } .botao:disabled { opacity: .6; cursor: default; }
   .botao:focus-visible { outline: 3px solid #fde047; outline-offset: 2px; }
-  #dica, #frente { position: fixed; z-index: 4; font: 17px/1.25 Georgia, 'Times New Roman', serif; color: #fbeed3; background: #3a1a22; border: 2px solid #c8954a; border-radius: 3px; }
-  #dica { left: 50%; bottom: 20px; transform: translateX(-50%); padding: 8px 16px; pointer-events: none; } #frente { right: calc(16px + env(safe-area-inset-right)); bottom: 20px; width: 58px; height: 58px; font-size: 24px; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #frente { z-index: 4; }
   #repete { position: fixed; right: 14px; top: 14px; z-index: 9; }
   #erro { position: fixed; left: 14px; right: 14px; top: 14px; z-index: 10; padding: 10px 14px; background: #5a1c18; color: #f1e4c6; font: 16px/1.3 system-ui, sans-serif; border-radius: 4px; }
 </style>
@@ -31,7 +27,7 @@
 <body>
 <canvas id="c" aria-label="The Adamastor rises from the sea in front of the pier"></canvas>
 <span id="rumo"></span><div id="ajuda"></div><div id="dedos"></div>
-<div id="dica" hidden>Seta para cima ou W para andar.</div><button id="frente" aria-label="Andar em frente" hidden>▲</button>
+<button id="frente" class="tecla" data-seta="frente" aria-label="Andar em frente" hidden></button><script src="comandos.js"></script>
 <div id="pano"></div>
 <div id="inicio" class="painel"><p>Adamastor cutscene</p><button id="comeca" class="botao" disabled>Loading…</button></div>
 <div id="fim" class="painel" hidden><p>The duel starts here.</p><button class="botao">Replay</button></div>
@@ -59,12 +55,8 @@
 <script src="cartas-livro.js"></script>
 <script src="livro.js"></script>
 <script src="contorno.js"></script>
+<script src="deitar.js"></script>
 <script src="adamastor.js"></script>
 <script src="porto.js"></script>
-<script>
-  if ('serviceWorker' in navigator && (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || new URLSearchParams(location.search).has('offline'))) addEventListener('load', () => setTimeout(async () => {
-    try { const r = await navigator.serviceWorker.register('sw.js?audio=' + (new Audio().canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'm4a')); r.active?.postMessage('update'); } catch { /* sem internet: joga-se na mesma */ }
-  }, 4000));
-</script>
 </body>
 </html>

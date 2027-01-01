@@ -269,13 +269,13 @@
 
   // ---------- o passeio ----------
   // aqui só há um lado para onde ir, em frente (utilizador, 29/12/2026): nem voltas nem passos para trás. Quem sai do duelo sem ganhar fica onde está, e em frente volta a falar com ele
-  let casa = CAIS.de, passo = null, manda = false, premida = false, falando = false, vencido = false, trazido = null, pe = false, mar = -1; const ouvidas = {}, dica = $('dica'), frente = $('frente');
-  const dedo = matchMedia('(pointer: coarse)').matches, poeMar = (v) => { if (v !== mar) { mar = v; if (window.Sons) Sons.sala({ pier: v }); } };
+  let casa = CAIS.de, passo = null, manda = false, premida = false, falando = false, vencido = false, trazido = null, pe = false, mar = -1; const ouvidas = {}, frente = $('frente'), prime = (sim) => { premida = sim; frente.classList.toggle('premida', sim); };
+  const poeMar = (v) => { if (v !== mar) { mar = v; if (window.Sons) Sons.sala({ pier: v }); } };
   const some = (fora) => { const s = SEBASTIAO.s; if (s && !!s.esbate?.fora !== fora) s.esbate = { t0: performance.now(), fora }; };
-  const deixa = (sim) => { manda = sim; document.body.classList.toggle('sem-livro', !sim); /* o livro só se abre a passear */ if (!sim) premida = false; frente.hidden = !(sim && dedo); if (!sim) dica.hidden = true; };
+  const deixa = (sim) => { manda = sim; document.body.classList.toggle('sem-livro', !sim); /* o livro só se abre a passear */ if (!sim) prime(false); frente.hidden = !sim; };
   function emFrente() {
     if (casa === CAIS.duelo && !vencido) return void encontra();
-    dica.hidden = true; passo = { t0: performance.now(), dura: calmo.matches ? 1 : CAIS.passo }; if (window.Sons) Sons.toca('madeira', (pe = !pe));
+    passo = { t0: performance.now(), dura: calmo.matches ? 1 : CAIS.passo }; if (window.Sons) Sons.toca('madeira', (pe = !pe));
   }
   function passeia() { // a cada quadro
     let k = 0;
@@ -322,13 +322,13 @@
     const acorda = () => { if (window.Voz) Voz.acorda(); }; acorda(); for (const t of ['pointerup', 'keydown']) addEventListener(t, acorda, true); // se o navegador prender os sons, soltam-se ao primeiro toque
     $('inicio').hidden = true; Object.assign(S, ZERO, { recua: 0 }); porto.muda({ ...TEMPO, clima: CAIS.clima }); noCais = true;
     pano.style.transition = 'opacity 2.6s'; pano.style.opacity = 0; await new Promise((f) => setTimeout(f, 1500));
-    if (dedo) dica.textContent = 'Usa a seta para andar.'; dica.hidden = false; deixa(true); setTimeout(() => document.documentElement.classList.remove('branco'), 1200); // daqui para a frente os escuros são pretos
+    deixa(true); setTimeout(() => document.documentElement.classList.remove('branco'), 1200); // daqui para a frente os escuros são pretos
     poeLivro(); window.Livro?.chega();
   }
   // o livro do mapa (livro.js). Quem cá está ainda se guarda na biblioteca (guardar.js)
   const poeLivro = () => window.Livro && Livro.prepara({
     aqui: () => 'cais', acabou: () => !!trazido?.cais?.adamastor, marca(m) { trazido.mapa = m; }, estado: () => trazido && { ...trazido, cena: Cena.estado(), cais: vencido ? { ...trazido.cais, venceu: true } : trazido.cais }, livre: () => manda && !passo,
-    ocupa(sim) { deixa(!sim); if (!sim) { dica.hidden = casa !== CAIS.de; if (trazido) Guarda.poe({ ...trazido, cena: Cena.estado(), cais: vencido ? { ...trazido.cais, venceu: true } : trazido.cais }); } },
+    ocupa(sim) { deixa(!sim); if (!sim) { if (trazido) Guarda.poe({ ...trazido, cena: Cena.estado(), cais: vencido ? { ...trazido.cais, venceu: true } : trazido.cais }); } },
   });
   let noCais = false; // a passear; acaba quando a cena começa
 
@@ -354,12 +354,13 @@
   // as teclas de andar não chegam a porto.js; das quatro, só a da frente faz alguma coisa. Nas conversas e no duelo são de quem os mostra
   addEventListener('keydown', (e) => {
     if (falando || e.ctrlKey || e.metaKey || e.altKey || !/^(Arrow(Up|Down|Left|Right)|[wasd])$/i.test(e.key)) return;
-    e.preventDefault(); e.stopImmediatePropagation(); if (manda && !e.repeat && /^(ArrowUp|w)$/i.test(e.key)) { if (window.Voz) Voz.acorda(); premida = true; if (!passo) emFrente(); }
+    e.preventDefault(); e.stopImmediatePropagation(); if (manda && !e.repeat && /^(ArrowUp|w)$/i.test(e.key)) { if (window.Voz) Voz.acorda(); prime(true); if (!passo) emFrente(); }
   }, true);
-  addEventListener('keyup', (e) => { if (/^(ArrowUp|w)$/i.test(e.key)) premida = false; });
-  addEventListener('pointerdown', (e) => { const x = e.clientX / innerWidth; if (!manda || (e.target !== frente && (e.target.closest('button, #dev') || x < 0.28 || x > 0.72))) return; if (window.Voz) Voz.acorda(); premida = true; if (!passo) emFrente(); }); // como nas outras páginas, anda-se no meio do ecrã; os lados, que lá viram, aqui não fazem nada
+  addEventListener('keyup', (e) => { if (/^(ArrowUp|w)$/i.test(e.key)) prime(false); });
+  frente.addEventListener('pointerdown', (e) => { if (e.button || !manda) return; e.preventDefault(); if (window.Voz) Voz.acorda(); prime(true); if (!passo) emFrente(); }); // só a seta anda: tocar no ecrã não faz nada, como na Viela
+  frente.addEventListener('mousedown', (e) => e.preventDefault());
   frente.onclick = (e) => { if (e.detail === 0 && manda && !passo) emFrente(); }; // teclado ou leitor de ecrã
-  for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, () => { premida = false; });
+  for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, () => prime(false));
 
   // ao longe, com esta névoa, as caravelas não se veem, mas taparia-o a que lhe fica atrás
   const nada = document.createElement('canvas'); nada.width = nada.height = 8; Pecas.caravela = nada.toDataURL();

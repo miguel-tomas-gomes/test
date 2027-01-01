@@ -692,8 +692,6 @@
   const abre = (q) => ((q + '' === PASSAGEM[0] + '' && !sinais.chave) || (q + '' === PASSAGENS[1][0] + '' && !sinais.portao) ? null : portas[q]); // a porta do esgoto só abre com a chave do poeta, e o portão do beco depois de vencido o segundo Bandido
   const comeca = (o) => { anim = { t0: anim && anim.fim ? anim.fim : agora, ...o }; if (calmo.matches && !o.porta && !o.portao) anim.dur = 1; };
   const tempoDe = (q) => (!P3 ? null : PORTOES.has(q) ? P3.TEMPO : portas3[q] ? P3.TEMPO_PORTA : null); // a que ritmo se abre o que está nessa parede; null: não se vê abrir. anim.portao = a parede do que se está a abrir
-  let calar = 0;
-  function diz(txt) { clearTimeout(calar); ajuda.textContent = txt; ajuda.hidden = false; calar = setTimeout(() => { ajuda.hidden = true; }, 1600); }
   function vira(s) { if (!anim || anim.fim) comeca({ dur: 200, gira: s }); }
   const pisa = (y) => Sons.toca(sitio(y).passo || 'pedra', (pe = !pe)); // o som do sítio para onde se vai
   function anda(s) {
@@ -708,7 +706,7 @@
     const T = tempoDe([eu.x, eu.y, d] + ''); if (porta && T) { Sons.toca(T === P3.TEMPO ? 'portao' : 'porta'); setTimeout(() => pisa(porta.y), T.anda); return comeca({ dur: T.escuro + T.volta, meio: T.escuro, porta, portao: [eu.x, eu.y, d] + '' }); } // primeiro abrem-se as portas
     if (porta) { pisa(porta.y); Sons.toca(PORTOES.has([eu.x, eu.y, d] + '') ? 'portao' : 'porta'); return comeca({ dur: 700, porta }); }
     if (s > 0 && casaAberta([eu.x, eu.y, d])) return void entraCasa(casaAberta([eu.x, eu.y, d]));
-    const trancada = s > 0 && (fechadas.has([eu.x, eu.y, d] + '') || portas[[eu.x, eu.y, d]]); // só se ouve o trinco; que está trancada, diz a lente
+    const trancada = s > 0 && (fechadas.has([eu.x, eu.y, d] + '') || portas[[eu.x, eu.y, d]]); // só se ouve o trinco, e a lente não aparece
     comeca({ dur: 140, bate: s }); Sons.toca(trancada ? 'trancada' : 'bate');
   }
   let porVir = false; // o livro abriu-se à chegada: ao fechar-se, vê-se se há alguém naquela casa
@@ -729,13 +727,21 @@
     const f = pedidas.shift() || segura; if (f) f();
     if (anim?.fim) anim = null; // uma cena que comece aqui já o tirou
   }
-  // a lente: chega a vista à frente um instante e diz o que lá está
-  function observa() {
-    if (anim && !anim.fim) return;
-    segura = null; comeca({ dur: 500, olha: true });
-    const aqui = [eu.x, eu.y, eu.dir], [a, b] = DIR[eu.dir], porta = abre(aqui), portao = PORTOES.has(aqui + ''), uma = portao ? 'Um portão. ' : 'Uma porta. ';
-    diz(tapada(eu.x + a, eu.y + b) ? 'Um guarda. Não deixa passar.' : OCUPADAS[[eu.x + a, eu.y + b]] ? OCUPADAS[[eu.x + a, eu.y + b]] : aqui + '' === OESTE + '' && sinais.oeste ? 'Um portão. Dá para a floresta.' : aqui + '' === PORTO + '' && window.Cena ? (sinais.porto ? 'Um portão. Dá para as docas.' : 'Um portão. Está fechado, e há um guarda.') : porta ? uma + 'Dá para ' + ['a viela', 'o esgoto', 'a travessa'][SITIOS.indexOf(sitio(porta.y))] + '.' : casaAberta(aqui) ? uma + 'Está aberta.' : portas[aqui] || fechadas.has(aqui + '') ? uma + (portao ? 'Está trancado.' : 'Está trancada.') : livre(eu.x + a, eu.y + b) ? 'O caminho continua.' : 'Só uma parede.');
+  // a lente, no meio do ecrã: só se vê quando há à frente alguma coisa que se possa fazer ou não, e carregar nela faz essa coisa (utilizador, 31/12/2026). alvo = o que ela faz aqui, ou null
+  // O que tapa o caminho começa sozinho (acontece). Uma porta trancada, um baú já aberto ou uma parede não a mostram
+  const diante = (s, dir) => (s.x === eu.x + DIR[eu.dir][0] && s.y === eu.y + DIR[eu.dir][1]) || (eu.dir === dir && s.x === eu.x && s.y === eu.y); // está na casa em frente; ou nesta, encostado ao lado 'dir', e é para lá que se olha
+  const fundo = (b) => (DIR.findIndex(([a, c]) => livre(b.x + a, b.y + c)) + 2) % 4; // o lado a que um baú está encostado
+  function alvo() {
+    const aqui = [eu.x, eu.y, eu.dir], q = aqui + '';
+    if (window.Cena && q === OESTE + '' ? sinais.oeste : window.Cena && q === PORTO + '' ? sinais.porto : abre(aqui) || casaAberta(aqui)) return () => anda(1); // uma porta que abre: o mesmo que andar para ela
+    if (!window.Cena) return null;
+    const bau = BAUS.find((b) => !sinais[b.sinal] && diante(b, fundo(b))); if (bau) return () => encontraBau(bau);
+    if (sinais.dorminhoco && diante(DORMINHOCO)) return encontraDorminhoco; // as desforras
+    if (sinais.segundo && diante(SEGUNDO)) return encontraSegundo;
+    if (sinais.morto && !sinais.moura && diante(MORTO)) return encontraMorto;
+    return null;
   }
+  function observa() { segura = null; if (anim && !anim.fim) return; const f = alvo(); if (f) f(); }
 
   // ---------- quem se encontra ----------
   // Quem fala vê-se do peito para cima, por cima da caixa de fala (busto, em duelo-lusitano/ligacao/cenas.tsx), e só enquanto a cena dura. É assim para todos
@@ -743,7 +749,7 @@
   // Um por encontro, dois no máximo e nunca iguais; nunca em narração, nem quando a mesma fala se repete, nem no cão. Aparece com um som e some-se calado um segundo depois
   let cena = true; // cena: ninguém manda em quem anda; começa assim, até tudo estar pronto
   async function abreCena(dir) { // para-se e vira-se para 'dir'
-    cena = true; anim = null; larga(); clearTimeout(calar); ajuda.hidden = true; document.body.classList.add('cena');
+    cena = true; anim = null; larga(); ajuda.hidden = true; document.body.classList.add('cena');
     while (eu.dir !== dir) { if (!anim) vira((dir - eu.dir + 4) % 4 === 1 ? 1 : -1); await Cena.espera(30); }
   }
   const fechaCena = () => { cena = false; suja = true; document.body.classList.remove('cena'); guarda(); };
@@ -839,7 +845,7 @@
     povinho: {
       primeira: ['Escapaste ao primeiro, ao segundo e ao terceiro. Por isso é que eu disse que desta vez te apanhei.', 'Reis, senhores, cobradores... todos vieram cá buscar. Nunca nenhum veio dar.', 'Olha à tua volta. Com esse tesouro arranjava o telhado, e ainda sobrava para os vizinhos.', 'Porque é que não fui eu próprio à masmorra? Porque não consigo passar do portão da travessa. Não sei que raio tenho.'],
       desforra: ['Levaste-me a carta e sinto-me mais leve. Não digas a ninguém, que tenho uma fama a manter.', 'Se vires um homem de chapéu e óculos, diz-lhe que me desenhou mais gordo do que sou.'],
-      oeste: ['O homem de chapéu e óculos que me deu a carta? Vi-o passar uma noite destas, com um maço de cartas numa mão e uma cabra pela outra. Voltou sem nada.'], // no portão da floresta
+      oeste: ['A minha carta? Foi um homem de chapéu e óculos que ma deu. Vi-o passar uma noite destas, com um maço de cartas numa mão e uma cabra pela outra. Voltou sem nada.'], // no portão da floresta
     },
     // Rascunhos, por aprovar. A carta dela não é das que o Poeta deu: por isso ela não está presa, e não entra nas "onze" que ele diz faltarem
     padeira: {
@@ -848,10 +854,10 @@
     },
     // Rascunhos, por aprovar
     taberneira: {
-      inicio: ['Escolheste uma noite estranha para chegar. As docas estão fechadas e ninguém sabe dizer porquê.', 'Anda por aí um cão a rondar as portas. Dou-lhe ossos, mas ninguém sabe de quem ele é.', 'Vendo de tudo, menos cartas com dono. Essas não se compram, só se ganham.'],
+      inicio: ['Escolheste uma noite estranha para chegar. As docas estão fechadas e ninguém sabe dizer porquê.', 'Anda por aí um cão a rondar as portas. Dou-lhe ossos, mas ninguém sabe de quem ele é.', 'Vendo cartas a quem as quiser. Mas há algumas que nem eu consigo arranjar.'],
       guarda: ['O guarda da masmorra não te deixou passar? Nem a mim, e eu só lhe levava a sopa.', 'Dizem que a chave daquela porta se perdeu há anos. Mas há quem encontre coisas perdidas com muita facilidade.'],
       chave: ['Essa chave ferrugenta... Conheço-a. Esteve anos pendurada atrás deste balcão, até que uma noite desapareceu.', 'Foi na noite em que cá jantou um homem de chapéu e óculos. Pagou-me com uma carta.'],
-      passa: ['Se vais descer à masmorra, leva um casaco. Quem volta queixa-se mais do frio do que dos mortos.', 'O meu avô dizia que há um tesouro lá em baixo. E uma senhora que não o larga.'],
+      passa: ['Se vais descer à masmorra, leva um casaco. O frio lá de baixo sobe até à minha adega.', 'O meu avô dizia que há um tesouro lá em baixo. Nunca disse porque é que ninguém o trouxe.'],
       dorminhoco: ['Já acordaste o guarda lá de baixo? Coitado. Mando-lhe o jantar e ele adormece em cima do prato.', 'Quando a rua está calada, ouve-se cantar debaixo do chão. Os clientes acham que sou eu.'],
       segundo: ['Os guardas lá de baixo devem-me três jantares cada um. Se os vires outra vez, lembra-os disso.', 'Um deles tem um primo que também cá vem. Come fiado e conta tudo o que ouve.'],
       morto: ['Cheiras a terra velha. Encontraste alguém que já não devia andar por cá, não foi?', 'Aquele copo na prateleira está ali há trezentos anos. É de um freguês que foi à masmorra e disse que voltava já.'],
@@ -950,7 +956,7 @@
     if (novo('morto')) { await Cena.fala('', 'Uma figura aproxima-se...', { segue: true }); await Cena.espera(700); }
     Cena.geme();
     if (novo('morto')) await antesDoDuelo(diz, 'O que foi, nunca viste? Anda cá!', 'morto');
-    if (await duela('morto', diz, [0, 2], despede(diz, 'Já morri uma vez e doeu menos do que isto. Segue, que a minha senhora está à tua espera.', !sinais.morto && 'Uma carta que prende quem a guarda?', !sinais.morto && 'Há séculos que ela guarda uma carta, e é essa carta que a prende aqui. Se lha ganhares, ela fica livre.'), 'morto')) sinais.morto = true; fechaCena();
+    if (await duela('morto', diz, [0, 2], despede(diz, 'Já morri uma vez e doeu menos do que isto. Segue, que a minha senhora está à tua espera.', !sinais.morto && 'Quem será essa senhora?', !sinais.morto && 'Há trezentos anos que sirvo esta senhora e nunca lhe ganhei uma partida. Boa sorte.'), 'morto')) sinais.morto = true; fechaCena();
   }
   // e em E26, ao fundo, a Moura: joga com a sua própria carta e quatro das mais fracas (MAO_DA_MOURA, em cenas.tsx), expõe-se muitas vezes, e dá a sua carta a quem lhe ganha. Quando perde, ri-se e some-se
   const MOURA = { x: 14, y: 21 };
@@ -998,13 +1004,13 @@
     const diz = (t, o) => Cena.fala('Bandido', t, { busto: Evento.bustoBandido, ...o });
     if (novo('bandido')) await Promise.all([Cena.fala('', 'Uma figura aproxima-se...', { segue: true }), passos(0.45, 0.75, 1.1)]);
     if (novo('bandido')) await antesDoDuelo(diz, 'Ora, ouvi dizer que alguém conseguiu ficar com o famoso tesouro da moura. Que tal um pequeno acordo? As tuas cartas todas e o dinheiro também!', 'bandido');
-    if (await duela('bandido', diz, [1, 0], despede(diz, 'Pelos vistos falhei a minha missão... O Zé Povinho manda-te os seus cumprimentos!', 'Então é esse Zé Povinho que quer o tesouro...', 'É o meu patrão. Mora na travessa, do outro lado do portão, e quer o tesouro da moura para a gente pobre de lá.'), 'bandido')) sinais.bandido = true; fechaCena();
+    if (await duela('bandido', diz, [1, 0], despede(diz, 'Pelos vistos falhei a minha missão... O Zé Povinho manda-te os seus cumprimentos!', 'Então é esse Zé Povinho que quer o tesouro...', 'É o meu patrão, e não desiste enquanto não tiver o tesouro da moura.'), 'bandido')) sinais.bandido = true; fechaCena();
   }
   async function encontraBandido2() {
     await abreCena(3); // virado para o beco: o portão fica atrás dele
     const diz = (t, o) => Cena.fala('Bandido', t, { busto: Evento.bustoBandido2, ...o });
     if (novo('portao')) await antesDoDuelo(diz, 'Tu aí, anda cá!', 'bandido2');
-    if (await duela('portao', diz, [1, 1], despede(diz, 'És mais forte do que eu pensava! Avança pelo portão atrás de mim. Lá podes encontrar as respostas que procuras.', '', 'O patrão manda-nos a nós porque não consegue sair da travessa. É assim desde que um homem de chapéu e óculos lhe deu uma carta.'), 'bandido2')) sinais.portao = true; fechaCena();
+    if (await duela('portao', diz, [1, 1], despede(diz, 'És mais forte do que eu pensava! O portão atrás de mim dá para a travessa. É lá que mora o patrão.', '', 'Manda-nos a nós atrás do tesouro porque não consegue sair de lá. Nem ele sabe porquê.'), 'bandido2')) sinais.portao = true; fechaCena();
   }
   // O terceiro está em T20, logo a seguir ao portão, com o terceiro duelo da mesma etapa. Vencido, vai-se de vez, como os outros dois; quem vende cartas é a taberneira
   const BANDIDO3 = { x: 8, y: 43 };
@@ -1046,7 +1052,7 @@
       if (primeira) await diz('Ganhaste bem. O tesouro fica contigo, e a minha carta também.');
       if (primeira) await diz('Espera... Sem ela, já sinto as pernas leves! Então era a carta que não me deixava sair da travessa. E eu sem saber!');
       if (primeira) await diz('Fico a dever-te essa. Vai ter comigo ao portão do fundo da travessa. Tenho a chave, e abro-te o caminho para o resto das cartas.');
-      await Cena.sai(); if (primeira) await Cena.fala('', 'Mais uma carta para o baralho. Quem as terá espalhado?'); await Cena.cala();
+      await Cena.sai(); if (primeira) await Cena.fala('', 'Mais uma carta para o baralho. Quantas faltarão?'); await Cena.cala();
     }, 'povinho', 'Eu nunca me vou abaixo. Quero a desforra!')) sinais.povinho = true;
   }
   // A Padeira está na padaria do largo (T door 7), e só lá vai quem quer. Joga com a força do Zé Povinho (o mesmo duelo, 1, 3) e uma mão das mesmas estrelas que as outras quatro dele (3, 3, 3 e 2), mais a sua carta, que é o prémio e só assim se ganha (GUARDADAS, em loja.ts). Sem casas minadas: pode-se lá ir antes de ele as explicar
@@ -1099,7 +1105,7 @@
     aoChegar: (nome) => nome === 'viela' && (async () => { await Cena.fala('', 'É a tua primeira vez nas vielas desta cidade. Tens a sensação de que algo estranho se passa aqui...'); await Cena.cala(); }),
     estado: () => ({ eu, sinais, ouvidas, cena: Cena.estado(), floresta: salvo?.floresta, porto: salvo?.porto, castelo: salvo?.castelo, biblioteca: salvo?.biblioteca, cais: salvo?.cais, mapa }),
     livre: () => !cena && (!anim || !!anim.fim),
-    ocupa(sim) { if (!sim) { if (porVir) { porVir = false; if (acontece()) return; } return fechaCena(); } cena = true; /* com alguém à espera não se guarda, como em qualquer cena: ao abrir o jogo já se estava do outro lado dele */ anim = null; larga(); clearTimeout(calar); ajuda.hidden = true; document.body.classList.add('cena'); },
+    ocupa(sim) { if (!sim) { if (porVir) { porVir = false; if (acontece()) return; } return fechaCena(); } cena = true; /* com alguém à espera não se guarda, como em qualquer cena: ao abrir o jogo já se estava do outro lado dele */ anim = null; larga(); ajuda.hidden = true; document.body.classList.add('cena'); },
     leva(nome) {
       const p = Livro.CHEGADA[nome]; if (!['viela', 'esgoto', 'travessa'].includes(nome)) return false;
       antes = null; Object.assign(eu, p); suja = true; if (sinais.moura && !sinais.manha && nome !== 'esgoto') { sinais.manha = true; saiu = agora; } return true; // sai-se do esgoto: amanhece, como pela porta
@@ -1137,22 +1143,21 @@
     eu.dir = (eu.dir + 2) % 4; suja = true; Sons.abafa(false); Sons.sala(somDaCasa = null); pisa(eu.y); Sons.toca('porta'); // sai-se de costas para a porta
     quarto.classList.remove('dentro'); await Cena.espera(400); fechaCena();
   }
-  // o que acontece ao chegar a uma casa
+  // o que acontece sozinho ao chegar a uma casa: só o que tapa o caminho. Os baús e as desforras são com a lente (alvo)
   function acontece() {
-    const em = (x, y) => eu.x === x && eu.y === y, bau = BAUS.find((b) => em(b.x, b.y));
+    const em = (x, y) => eu.x === x && eu.y === y;
     if (!sinais.cao && em(CAO.x, CAO.y)) encontraCao();
     else if (em(GUARDA.x, GUARDA.y - 1) && !sinais.passa && (!sinais.guarda || sinais.chave)) encontraGuarda();
     else if (em(PESSOA.x, PESSOA.y) && sinais.guarda && !sinais.chave) encontraPessoa();
     else if (!window.Cena) return false;
-    else if (bau) encontraBau(bau);
-    else if (em(DORMINHOCO.x, DORMINHOCO.y)) encontraDorminhoco();
-    else if (em(SEGUNDO.x, SEGUNDO.y)) encontraSegundo();
+    else if (!sinais.dorminhoco && em(DORMINHOCO.x, DORMINHOCO.y)) encontraDorminhoco();
+    else if (!sinais.segundo && em(SEGUNDO.x, SEGUNDO.y)) encontraSegundo();
     else if (sinais.manha && !sinais.bandido && em(GUARDA.x, GUARDA.y - 1)) encontraBandido();
     else if (sinais.bandido && !sinais.portao && em(PESSOA.x, PESSOA.y)) encontraBandido2();
     else if (sinais.portao && !sinais.bandido3 && em(BANDIDO3.x, BANDIDO3.y)) encontraBandido3();
     else if (sinais.povinho && !sinais.oeste && em(OESTE[0], OESTE[1])) encontraOeste();
     else if (sinais.moura) return false; // vencida a Moura, ela e o morto-vivo desaparecem de vez: só ficam os guardas
-    else if (em(MORTO.x, MORTO.y)) encontraMorto();
+    else if (!sinais.morto && em(MORTO.x, MORTO.y)) encontraMorto();
     else if (em(MOURA.x, MOURA.y)) encontraMoura();
     else return false;
     return true;
@@ -1221,8 +1226,7 @@
       else if (anim.porta) { claro = Math.abs(1 - 2 * t); if (!anim.trocou) rec -= t * 0.7; }
     }
     poeBussola?.(a);
-    const perto = anim && anim.olha ? 1 - 0.22 * Math.sin(Math.max(0, Math.min(1, (agora - anim.t0) / anim.dur)) * Math.PI) : 1; // lente
-    const dx = Math.sin(a), dz = -Math.cos(a), asp = w / h, tv = perto * Math.min(Math.max(0.56, 0.6 / asp), 1.35 / Math.min(asp, 2.4));
+    const dx = Math.sin(a), dz = -Math.cos(a), asp = w / h, tv = Math.min(Math.max(0.56, 0.6 / asp), 1.35 / Math.min(asp, 2.4));
     gl.viewport(0, 0, w, h); const nivel = S.nivel ?? 1, amb = luz ? C.amb.map((v) => v * nivel) : [1, 1, 1], nevoa = S.nevoa.map((v, i) => v * amb[i]); gl.clearColor(...nevoa.map((v) => v * claro), 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniform4f(U.rodar, dx, dz, -dz, dx); gl.uniform2f(U.lente, 1 / (tv * asp), 1 / tv); gl.uniform1f(U.claro, claro); gl.uniform3fv(U.nevoa, nevoa); gl.uniform3fv(U.amb, amb); gl.uniform1f(U.acesas, 0); gl.uniform2f(U.corre, 0, 0);
     // efeitos (tecla E): chão molhado, luz das janelas na calçada, cor e cantos escuros. O que se soma à imagem não leva cor outra vez
@@ -1412,7 +1416,7 @@
     if (lentas > 1 && degrau < NITIDEZ.length - 1) { nitidez = NITIDEZ[++degrau]; antesDe = m; lentas = 0; suja = true; }
   }
 
-  const quadro = (t) => { agora = t; requestAnimationFrame(quadro); if (window.Cena && Cena.tapada()) { Sons.sala(); return Sons.ambiente(0, 0, null); } // no duelo a rua não se vê nem se ouve, nem a casa onde se está
+  const quadro = (t) => { agora = t; requestAnimationFrame(quadro); window.Comandos?.mostraLente(!cena && (!anim || !!anim.fim || !!anim.bate) && !!alvo()); if (window.Cena && Cena.tapada()) { Sons.sala(); return Sons.ambiente(0, 0, null); } // no duelo a rua não se vê nem se ouve, nem a casa onde se está
     Sons.sala(somDaCasa);
     const S = sitio(eu.y); // 5: só ao amanhecer é que a praça chega devagar
     Sons.ambiente(S.musica, S.agua, hora(S) ? (meioDia(S) ? SOM_DO_DIA : SOM_DA_MANHA) : S.ambiente, saiu !== null && t - saiu < 5000 ? 5 : 0.6); if (!window.Livro?.aberto) afina(t); avanca(); desenha(); iluminaFigura(); };

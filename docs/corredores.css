@@ -6,8 +6,8 @@
 :root {
   --noite: #04100d; --ouro: #c9a85a; --ouro-claro: #e2c983; --pergaminho: #f1e4c6;
   --margem: clamp(12px, 3.6dvh, 28px);
-  --e: calc(var(--margem) + env(safe-area-inset-left, 0px)); --d: calc(var(--margem) + env(safe-area-inset-right, 0px));
-  --c: calc(clamp(8px, 2.6dvh, 22px) + env(safe-area-inset-top, 0px)); --b: calc(clamp(12px, 3.6dvh, 28px) + env(safe-area-inset-bottom, 0px));
+  --e: calc(var(--margem) + var(--borda-left, env(safe-area-inset-left, 0px))); --d: calc(var(--margem) + var(--borda-right, env(safe-area-inset-right, 0px)));
+  --c: calc(clamp(8px, 2.6dvh, 22px) + var(--borda-top, env(safe-area-inset-top, 0px))); --b: calc(clamp(12px, 3.6dvh, 28px) + var(--borda-bottom, env(safe-area-inset-bottom, 0px)));
   --tecla: clamp(52px, 18dvh, 84px); /* lado de uma seta */
 }
 html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #0a1d15; }
@@ -17,17 +17,17 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; t
 .tintas { position: absolute; width: 0; height: 0; overflow: hidden; }
 
 /* ---- setas e lente ---- */
-#dedos button { position: relative; display: block; width: var(--tecla); height: var(--tecla); padding: 0; border: 0; background: none; color: #dcc592; cursor: pointer; outline: none; touch-action: none; }
-#dedos svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+:is(#dedos button, .tecla) { position: relative; display: block; width: var(--tecla); height: var(--tecla); padding: 0; border: 0; background: none; color: #dcc592; cursor: pointer; outline: none; touch-action: none; }
+:is(#dedos, .tecla) svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .par { position: fixed; display: flex; gap: clamp(4px, 1.4dvh, 8px); bottom: var(--b); }
 .par.esq { left: var(--e); flex-direction: column; }
 .par.dir { right: var(--d); bottom: calc(var(--b) + var(--tecla) / 2); } /* a meia altura do par da esquerda, para os dois polegares */
 .face { transition: transform .14s cubic-bezier(.2, .8, .2, 1); }
 .foco, .carga { opacity: 0; }
-#dedos button:focus-visible .foco { opacity: 1; }
-@media (hover: hover) { #dedos button:hover { color: #f0d98c; } #dedos button:hover .face { transform: translateY(-2px); } }
-#dedos button.premida .face { transform: translateY(4px); transition-duration: .05s; }
-#dedos button.premida .carga { opacity: 1; }
+:is(#dedos button, .tecla):focus-visible .foco { opacity: 1; }
+@media (hover: hover) { :is(#dedos button, .tecla):hover { color: #f0d98c; } :is(#dedos button, .tecla):hover .face { transform: translateY(-2px); } }
+:is(#dedos button, .tecla).premida .face { transform: translateY(4px); transition-duration: .05s; }
+:is(#dedos button, .tecla).premida .carga { opacity: 1; }
 
 #dedos { transition: opacity .3s, visibility .3s; } .cena #dedos { opacity: 0; visibility: hidden; } /* durante uma cena */
 /* ---- aviso ---- */

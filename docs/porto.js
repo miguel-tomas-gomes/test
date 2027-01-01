@@ -80,10 +80,10 @@
   const letra = (x, z) => (MAPA[z] || '')[x] || '~', livre = (x, z) => letra(x, z) === '.', cais = (x, z) => letra(x, z) !== '~', terra = (x, z) => cais(x, z) || !!(CIDADE && x >= CIDADE.x && z >= CIDADE.z[0] && z < CIDADE.z[1]);
   let semente = 23; const sorte = () => { semente = (semente * 16807) % 2147483647; return semente / 2147483647; }, entre = (a, b) => a + (b - a) * sorte(); // sempre igual
 
-  const cv = document.getElementById('c'), ajuda = document.getElementById('ajuda'), rumo = document.getElementById('rumo'), poeBussola = window.Bussola?.(INICIO.dir), dedos = document.getElementById('dedos');
+  const cv = document.getElementById('c'), ajuda = document.getElementById('ajuda'), rumo = document.getElementById('rumo'), poeBussola = window.Bussola?.(INICIO.dir);
   const negro = document.getElementById('negro'), JOGO = !!(negro && window.Cena && window.Guarda); // só em porto.html
   const gl = cv.getContext('webgl', { alpha: false, antialias: true });
-  if (!gl) { ajuda.textContent = 'Este navegador não consegue mostrar as docas (falta WebGL).'; return; }
+  if (!gl) { ajuda.textContent = 'Este navegador não consegue mostrar as docas (falta WebGL).'; ajuda.hidden = false; document.getElementById('negro')?.remove(); return; }
 
   // ---------- desenho em 3D ----------
   // três programas com os mesmos vértices: as peças, o céu e o mar. sol: x = quanto apanha de sol, y = quanto apanha do céu
@@ -747,28 +747,37 @@
   // ---------- andar ----------
   const v = new Float32Array((vivos.length + navios.length * 18) * 6 * Q); // 18: os bocados de espuma de cada caravela ou barco; os vértices de cada desenho: sempre a mesma memória
   const eu = { ...INICIO }; // y do mapa = z
-  let viagem = null, antes = null, agora = 0, anim = null, segura = null, suja = true, passos = 0, pintado = 0, cena = JOGO || !!window.PALCO, pes = false; // cena: ninguém manda em quem anda; no jogo começa assim, até tudo estar pronto
+  let viagem = null, antes = null, agora = 0, anim = null, segura = null, suja = true, pintado = 0, cena = JOGO || !!window.PALCO, pes = false; // cena: ninguém manda em quem anda; no jogo começa assim, até tudo estar pronto
   const calmo = matchMedia('(prefers-reduced-motion: reduce)');
   const comeca = (o) => { anim = { t0: anim && anim.fim ? anim.fim : agora, ...o }; if (calmo.matches) anim.dur = 1; };
   function vira(s) { if (!anim || anim.fim) comeca({ dur: 240, gira: s }); }
   function anda(s) {
     if (anim && !anim.fim) return;
     const d = s > 0 ? eu.dir : (eu.dir + 2) % 4, x = eu.x + DIR[d][0], y = eu.y + DIR[d][1];
-    if (livre(x, y)) { comeca({ dur: 380, x, y }); window.Sons?.toca('madeira', (pes = !pes)); if (++passos === 3) ajuda.hidden = true; return; }
+    if (livre(x, y)) { comeca({ dur: 380, x, y }); window.Sons?.toca('madeira', (pes = !pes)); return; }
     if (JOGO && CIDADE && s > 0 && d === 1 && eu.x === INICIO.x && eu.y === INICIO.y) return void volta();
     segura = null; comeca({ dur: 140, bate: s });
   }
+  // a lente, como em corredores.js: só se vê com alguma coisa à frente que se possa fazer ou não. alvo = o que ela faz aqui, ou null
+  const diante = (s, dir) => (s.x === eu.x + DIR[eu.dir][0] && s.y === eu.y + DIR[eu.dir][1]) || (eu.dir === dir && s.x === eu.x && s.y === eu.y); // está na casa em frente; ou nesta, encostado ao lado 'dir', e é para lá que se olha
+  const fundo = (b) => (DIR.findIndex(([a, c]) => livre(b.x + a, b.y + c)) + 2) % 4; // o lado a que um baú está encostado
+  function alvo() {
+    if (JOGO && CIDADE && eu.dir === 1 && eu.x === INICIO.x && eu.y === INICIO.y) return () => anda(1);
+    const b = BAUS.find((b) => !b.aberto && diante(b, fundo(b))); if (b && (JOGO || perto)) return () => (JOGO ? abreBau(b) : encontraBau(b));
+    const i = JOGO && INIMIGOS.find((i) => i.vencido && diante(i, ENCONTROS[i.quem].dir)); return i ? () => encontra(i) : null; // já vencido: só se volta a falar com ele pela lente
+  }
+  function observa() { segura = null; if (anim && !anim.fim) return; const f = alvo(); if (f) f(); }
   function avanca() {
     if (!anim) return;
     suja = true;
     if (agora - anim.t0 < anim.dur) return;
     const a = anim;
     if (a.gira) eu.dir = (eu.dir + a.gira + 4) % 4;
-    if ('x' in a) { antes = { ...eu }; eu.x = a.x; eu.y = a.y; } if ('x' in a && !a.recua) { const b = BAUS.find((b) => b.x === a.x && b.y === a.y); if (JOGO) { const i = INIMIGOS.find((i) => i.x === a.x && i.y === a.y); if (b) abreBau(b); else if (i) encontra(i); } else if (b && !b.aberto && perto) encontraBau(b); }
+    if ('x' in a) { antes = { ...eu }; eu.x = a.x; eu.y = a.y; } if ('x' in a && !a.recua) { const i = JOGO && INIMIGOS.find((i) => i.x === a.x && i.y === a.y && !i.vencido); if (i) encontra(i); }
     if (JOGO && !cena) guarda();
     anim = { fim: agora - (a.t0 + a.dur) < 60 ? a.t0 + a.dur : agora }; // com a tecla premida o passo seguinte não soluça
-    if (segura) segura();
-    if (anim.fim) anim = null;
+    const f = pedidas.shift() || segura; if (f) f();
+    if (anim?.fim) anim = null;
   }
 
   // ---------- os baús das páginas de experiências, sem prémio; os do jogo estão em abreBau ----------
@@ -802,7 +811,7 @@
       falas: [['Ora viva! Disseram-me que ali acabava o mundo. Afinal não acabava. Continuava.', '!']],
       desafio: 'Antes de mim, quinze viagens voltaram para trás. Vamos lá ver se tu também voltas!',
       perdeu: ['Quinze viagens voltaram para trás. Contigo já são dezasseis!', 'Tens a certeza de que não enjoas? Ainda nem saíste do cais.'], empate: 'Empate. Nem para a frente, nem para trás. Isso não é navegar, é boiar!',
-      perde: ['Passaste! Vês? Do outro lado há sempre mais mar. Leva a minha carta, que a ti também já ninguém te para.', 'Aqui no cais ainda te faltam três. O último é o Vasco da Gama. É ele que tem o barco, e daqui para a frente só se vai de barco.'],
+      perde: ['Passaste! Vês? Do outro lado há sempre mais mar.', 'Leva a minha carta, que a ti também já ninguém te para.', 'Ainda te faltam três cartas aqui no cais. A última está mesmo na ponta.'],
       primeira: ['O medo é como o nevoeiro. Entra-se nele e, do outro lado, está sol.', 'Esta carta foi um homem de chapéu e óculos que ma deu. Quis saber o que havia depois do cabo. Eu disse-lhe a verdade: areia.'],
       desforra: ['Desde que te dei a carta, o horizonte parece mais perto. Deve ser da luz.'],
     },
@@ -812,7 +821,7 @@
       falas: [['Eu ia para a Índia e dei com o Brasil. Há quem lhe chame engano. Eu chamo-lhe descobrir.']],
       desafio: 'Perdido, eu? Nunca. Às vezes chego é a outro sítio. Mas a ti encontrei-te à primeira. Joga!',
       perdeu: ['E depois quem anda perdido sou eu!', 'Eu enganei-me e achei o Brasil. Tu enganas-te e não achas nada.'], empate: 'Empate. Até eu, com o mapa ao contrário, chegava mais longe.',
-      perde: ['Não era aqui que eu queria chegar. Mas já me enganei no caminho e deu um país inteiro. Fica com a minha carta.', 'O Bartolomeu está mais à frente. Viu qualquer coisa no mar e nunca me quis dizer o quê. Pode ser que a ti te conte.'],
+      perde: ['Não era aqui que eu queria chegar. Mas já me enganei no caminho e deu um país inteiro.', 'Fica com a minha carta. O Bartolomeu está mais à frente. Viu qualquer coisa no mar e nunca me quis dizer o quê. Pode ser que a ti te conte.'],
       primeira: ['Quando vi terra, julguei que era uma ilha. Chamei-lhe Ilha de Vera Cruz. Só que a ilha nunca mais acabava.'],
       desforra: ['Se me emprestares o teu mapa, eu devolvo-to. O meu só tem sítios onde eu não queria ir.'],
     },
@@ -822,7 +831,7 @@
       falas: [['Passei o cabo que ninguém se atrevia a passar. Chamaram-lhe Cabo das Tormentas. Eu sei porquê.', '...'], ['No mar, quando as forças são iguais, ganha quem se atreve primeiro.']],
       desafio: 'Dali para a frente, o mar não é só água. Se queres passar, mostra-me primeiro que não tremes.',
       perdeu: ['Tremeste. E isto era só uma mesa, não era o cabo.', 'O mar lá fora não te vai dar outra oportunidade. Eu dou, que tenho pena.'], empate: 'Empate. As ondas também vão e voltam, e não saem do mesmo sítio.',
-      perde: ['Dobraste o teu cabo, como eu dobrei o meu. O caminho está aberto. Só não sei se isso é bom. Leva a minha carta.', 'Mas falta-te a do Adamastor, o gigante do cabo. Vi-o há muito tempo. Hoje já ninguém tem medo dele, e já ninguém o encontra.'],
+      perde: ['Dobraste o teu cabo, como eu dobrei o meu. O caminho está aberto. Só não sei se isso é bom.', 'Leva a minha carta. Mas falta-te a do Adamastor, o gigante do cabo. Vi-o há muito tempo. Hoje já ninguém tem medo dele, e já ninguém o encontra.'],
       pensa: 'Um gigante no mar... Aqueles olhos, na noite da chegada!',
       primeira: ['Naquela noite as ondas tinham olhos. Os meus homens dizem que era a lua. Não havia lua.', 'O rei mudou-lhe o nome para Cabo da Boa Esperança. O rei não estava lá.'],
       desforra: ['Esta noite voltei a sonhar com o cabo. Há anos que não sonhava com ele.'],
@@ -830,11 +839,11 @@
     vasco: {
       nome: 'Vasco da Gama', busto: 'bustoVasco', k: 3, dir: 2, iguais: true, // daqui para a frente, sempre as duas regras
       chega: 'No fim do cais, alguém está à tua espera.',
-      zarpa: 'Procuras o Adamastor? D. Afonso Henriques guarda a única porta que leva até ele. A minha caravela deixa-te no castelo.',
+      zarpa: 'Procuras o Adamastor? No castelo do rei há quem saiba o caminho. A minha caravela deixa-te lá.',
       falas: [['Vasco da Gama. O Bartolomeu abriu o caminho. Eu fui até ao fim dele.', '!']],
       desafio: 'Dez meses de mar até à Índia, e nunca mandei voltar para trás. Não vai ser por ti que começo!',
       perdeu: ['Cheguei à Índia em dez meses. Tu nem ao fim do cais chegas!', 'Os poetas fizeram-me uma epopeia. A ti, com sorte, fazem uma quadra.'], empate: 'Empate? Ninguém escreve versos sobre um empate.',
-      perde: 'Nem as tormentas me fizeram parar. Paraste-me tu, e a dois passos de terra. A carta é tua.',
+      perde: ['Nem as tormentas me fizeram parar. Paraste-me tu, e a dois passos de terra.', 'A minha carta é tua.'],
       primeira: ['Fui à Índia buscar canela e pimenta. A glória veio depois, com os poetas.', 'Na volta perdi o meu irmão Paulo. Dessa parte da viagem ninguém faz canções.'],
       desforra: ['Já dei a volta a meio mundo. Perder contigo outra vez é só mais uma milha.'],
     },
@@ -897,7 +906,7 @@
   async function encontra(i) {
     const o = ENCONTROS[i.quem], diz = (t, mais) => { esconde(i.s, true); return Cena.fala(o.nome, t, { busto: Evento[o.busto], ...mais }); }, saiu = 'porto saiu ' + i.quem, novo = !i.vencido && !ouvidas[saiu]; // saiu, em ouvidas: já se saiu sem lhe ganhar; não repete a conversa
     entraCena();
-    if ('dir' in o) while (eu.dir !== o.dir) { if (!anim) vira((o.dir - eu.dir + 4) % 4 === 1 ? 1 : -1); await espera(30); }
+    if ('dir' in o && !i.vencido) while (eu.dir !== o.dir) { if (!anim) vira((o.dir - eu.dir + 4) % 4 === 1 ? 1 : -1); await espera(30); }
     const conversa = async (texto, antes, depois, vez) => { // como em floresta.js: devolve o número da resposta, sem contar com o "Falar"
       const falas = o[vez] || [], chave = 'porto ' + i.quem + ' ' + vez;
       for (;;) {
@@ -950,7 +959,7 @@
   }
   const poeLivro = () => window.Livro && Livro.prepara({
     aqui: () => 'porto', acabou: () => acabou, marca(m) { trazido.mapa = m; }, estado: () => trazido && estado(), livre: () => !cena && (!anim || !!anim.fim),
-    ocupa(sim) { cena = sim; if (sim) { anim = null; larga(); ajuda.hidden = true; } document.body.classList.toggle('cena', sim); suja = true; if (!sim) { ajuda.hidden = passos > 2; guarda(); } },
+    ocupa(sim) { cena = sim; if (sim) { anim = null; larga(); ajuda.hidden = true; } document.body.classList.toggle('cena', sim); suja = true; if (!sim) { guarda(); } },
   }); // o livro do mapa (livro.js)
   async function prepara() { // o ecrã fica preto até estar tudo lido e o som a correr, como em corredores.js
     const s = Guarda.le(); let cartas;
@@ -1067,31 +1076,8 @@
     const nome = ['Norte', 'Este', 'Sul', 'Oeste'][(eu.dir - INICIO.dir + 4) % 4]; if (rumo.textContent !== nome) rumo.textContent = nome;
   }
 
-  // ---------- comandos (iguais aos da floresta) ----------
-  const ACAO = { frente: () => anda(1), tras: () => anda(-1), esquerda: () => vira(-1), direita: () => vira(1) };
-  const TEC = { ArrowUp: 'frente', w: 'frente', ArrowDown: 'tras', s: 'tras', ArrowLeft: 'esquerda', a: 'esquerda', ArrowRight: 'direita', d: 'direita' };
-  const tecla = (e) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
-  let premida = null;
-  const larga = () => { segura = null; premida = null; };
-  const faz = (a) => { window.Voz?.acorda(); if (cena) return; segura = ACAO[a]; segura(); };
-  addEventListener('keydown', (e) => {
-    const a = TEC[tecla(e)]; if (cena || !a || e.ctrlKey || e.metaKey || e.altKey) return;
-    e.preventDefault(); if (e.repeat) return;
-    dedos.hidden = true; premida = tecla(e); faz(a);
-  });
-  addEventListener('keyup', (e) => { if (tecla(e) === premida) larga(); });
-  const comDedo = () => { dedos.hidden = false; if (!passos) ajuda.textContent = 'Usa as setas para andar.'; };
-  if (matchMedia('(pointer: coarse)').matches) comDedo();
-  cv.addEventListener('pointerdown', (e) => {
-    e.preventDefault(); if (e.pointerType !== 'mouse') comDedo();
-    const x = e.clientX / innerWidth; faz(x < 0.28 ? 'esquerda' : x > 0.72 ? 'direita' : 'frente');
-  });
-  dedos.querySelectorAll('button').forEach((b) => {
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); faz(b.dataset.a); });
-    b.addEventListener('click', (e) => { if (e.detail === 0) { faz(b.dataset.a); larga(); } }); // teclado ou leitor de ecrã
-  });
-  for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, larga);
-  addEventListener('contextmenu', (e) => { if (e.target === cv || e.target.closest('#dedos')) e.preventDefault(); });
+  // ---------- comandos (os da Viela: comandos.js) ----------
+  const pedidas = [], larga = Comandos({ cv, pedidas, acoes: { frente: () => anda(1), tras: () => anda(-1), esquerda: () => vira(-1), direita: () => vira(1), observa }, emCena: () => cena, passo: () => anim, segura(f) { segura = f; } });
   cv.addEventListener('webglcontextlost', (e) => e.preventDefault());
   cv.addEventListener('webglcontextrestored', () => location.reload());
 
@@ -1101,7 +1087,7 @@
     for (const t of TOQUES) addEventListener(t, acorda, true);
   }
   window.EXPERIMENTA?.({ AJUSTE, muda(o) { Object.assign(AJUSTE, o); suja = true; }, vai(x, y, dir) { Object.assign(eu, { x, y, dir }); anim = null; suja = true; } }); // só para experiências; no jogo não existe
-  const quadro = (t) => { agora = t; requestAnimationFrame(quadro); if (JOGO && Cena.tapada()) return Sons.ambiente(0, 0, null); // no duelo o porto não se vê nem se ouve
+  const quadro = (t) => { agora = t; requestAnimationFrame(quadro); Comandos.mostraLente(!cena && (!anim || !!anim.fim || !!anim.bate) && !!alvo()); if (JOGO && Cena.tapada()) return Sons.ambiente(0, 0, null); // no duelo o porto não se vê nem se ouve
     window.Sons?.ambiente(0, 0, AMBIENTE); avanca(); if (viagem) passaViagem(); desenha(); };
   requestAnimationFrame(quadro);
 })();

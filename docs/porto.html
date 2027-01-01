@@ -1,45 +1,24 @@
 <!doctype html>
-<html lang="pt" data-cidade="./">
+<html lang="pt" data-cidade="cidade.html">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Duelo Lusitano</title>
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icone-180.png">
-<link rel="apple-touch-icon" href="icone-180.png">
-<meta name="apple-mobile-web-app-title" content="Duelo Lusitano">
-<meta name="theme-color" content="#000000">
-<link rel="stylesheet" href="duelo-lusitano/jogo/cenas.css"><link rel="stylesheet" href="bussola.css"><link rel="stylesheet" href="comandos.css">
+<script>if (parent === self) location.replace('./'); else parent.Palco.entra(self);</script>
+<link rel="stylesheet" href="duelo-lusitano/jogo/cenas.css"><link rel="stylesheet" href="corredores.css"><link rel="stylesheet" href="comandos.css">
 <style>
-  html, body { margin: 0; height: 100%; background: #cdd6d6; overflow: hidden; }
-  /* só para o que é desta página: as falas e os duelos (#cenas) trazem o seu próprio aspeto */
-  body, button.caixa { font: 17px/1.25 Georgia, 'Times New Roman', serif; color: #fbeed3; }
-  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-  .caixa { position: fixed; background: #3a1a22; border: 2px solid #c8954a; border-radius: 3px; }
-  button.caixa:hover { background: #56242f; }
-  button.caixa:focus-visible { outline: 3px solid #fbeed3; outline-offset: 2px; }
-  #ajuda { left: 50%; bottom: 20px; transform: translateX(-50%); padding: 8px 16px; pointer-events: none; text-align: center; width: max-content; max-width: 80vw; }
-  #ajuda[hidden], #dedos[hidden] { display: none; }
-  @media (max-width: 760px) and (pointer: coarse) { #ajuda { bottom: 160px; } }
-  #dedos button { padding: 0; font-size: calc(var(--k) * .42); touch-action: none; user-select: none; -webkit-user-select: none; }
-  #c { transition: filter .6s, transform .6s; } .bau-perto #c { filter: blur(10px); transform: scale(1.06); } :is(.bau-perto, .cena) :is(#dedos, #ajuda) { display: none; }
-  /* preto até estar tudo lido, como em corredores.css, e ao sair */
-  #negro { position: fixed; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center; background: #000; font: 600 22px 'Cinzel', Georgia, serif; } #negro p { margin: 0; }
+  /* os comandos, a bússola, o aviso e o preto do começo vêm da Viela (corredores.css): aqui só o que é desta página */
+  html, body { background: #cdd6d6; }
   .branco body, .branco #negro { background: #fff; } .branco #negro { color: #3a1a22; } /* vem-se do Adamastor: começa no branco em que ele se desfez (porto.js, ultimaCena) */
-  #negro.abre { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 1s ease-out, visibility 1s; }
 </style>
 <script>try { if (sessionStorage.getItem('ruina_branco')) { sessionStorage.removeItem('ruina_branco'); document.documentElement.classList.add('branco'); } } catch { /* começa no preto */ }</script>
 </head>
 <body>
 <canvas id="c" aria-label="Docas vistas na primeira pessoa"></canvas>
 <div id="bussola"><svg viewBox="0 0 20 20" aria-hidden="true"></svg><div id="onde">Docas<br><span id="rumo">Norte</span></div></div>
-<div id="ajuda" class="caixa">Setas ou WASD para andar.</div>
-<div id="dedos" hidden>
-  <button class="caixa e" data-a="esquerda" aria-label="Virar à esquerda">◀</button>
-  <button class="caixa d" data-a="direita" aria-label="Virar à direita">▶</button>
-  <button class="caixa f" data-a="frente" aria-label="Andar em frente">▲</button>
-  <button class="caixa t" data-a="tras" aria-label="Andar para trás">▼</button>
-</div>
+<div id="ajuda" role="status" hidden></div>
+<div id="dedos" class="cruz"></div><script src="comandos.js"></script>
 <div id="negro" role="status"></div>
 <script src="porto-pecas.js"></script>
 <script src="muralha-pecas.js"></script>
@@ -73,10 +52,5 @@
 <script src="deitar.js"></script>
 <script src="bussola.js"></script>
 <script src="porto.js"></script>
-<script>
-  if ('serviceWorker' in navigator && (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || new URLSearchParams(location.search).has('offline'))) addEventListener('load', () => setTimeout(async () => {
-    try { const r = await navigator.serviceWorker.register('sw.js?audio=' + (new Audio().canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'm4a')); r.active?.postMessage('update'); } catch { /* sem internet: joga-se na mesma */ }
-  }, 4000));
-</script>
 </body>
 </html>

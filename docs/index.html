@@ -10,100 +10,89 @@
 <link rel="apple-touch-icon" href="icone-180.png">
 <meta name="apple-mobile-web-app-title" content="Duelo Lusitano">
 <meta name="theme-color" content="#000000">
-<link rel="stylesheet" href="duelo-lusitano/jogo/cenas.css">
-<link rel="stylesheet" href="corredores.css">
-<link rel="stylesheet" href="comandos.css">
+<style>
+  @font-face { font-family: 'Cinzel'; font-weight: 400 900; font-display: swap; src: url('cinzel.woff2') format('woff2'); }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #cena { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+  #cortina { position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: #000; color: #f1e4c6; font: 600 clamp(13px, 3.9dvh, 18px)/1.3 'Cinzel', Georgia, serif; pointer-events: none; }
+  #cortina.branca { background: #fff; color: #3a1a22; }
+  #cortina p { margin: 0; animation: pede .6s .5s ease-out both; } @keyframes pede { from { opacity: 0; } }
+  #cortina button { pointer-events: auto; font: inherit; color: #f1e4c6; background: #4a222b; border: 1px solid #b59449; border-radius: 3px; padding: 9px 20px; cursor: pointer; }
+  #cortina button:focus-visible { outline: 3px solid #fde047; outline-offset: 2px; }
+  #cortina[hidden], #cortina [hidden] { display: none; }
+  #borda { position: fixed; left: 0; top: 0; visibility: hidden; pointer-events: none; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+</style>
 </head>
 <body>
-<svg class="tintas" aria-hidden="true"><defs>
-  <linearGradient id="latao" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2c983"/><stop offset=".4" stop-color="#b59449"/><stop offset="1" stop-color="#7d6230"/></linearGradient>
-  <linearGradient id="jade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#176149"/><stop offset=".5" stop-color="#0e4334"/><stop offset="1" stop-color="#05201a"/></linearGradient>
-  <linearGradient id="creme" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2e4c2"/><stop offset="1" stop-color="#cfb07a"/></linearGradient>
-  <radialGradient id="medalha" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#17604a"/><stop offset="1" stop-color="#0a2b24"/></radialGradient>
-  <linearGradient id="carga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset=".6" stop-color="#000" stop-opacity="0"/></linearGradient>
-</defs></svg>
-<canvas id="c" aria-label="Duelo Lusitano, visto na primeira pessoa"></canvas>
-<div id="bussola"><svg viewBox="0 0 20 20" aria-hidden="true"></svg><div id="onde">Viela<br><span id="rumo">Norte</span></div></div>
-<div id="ajuda" role="status" hidden></div>
-<div id="dedos">
-    <button data-a="frente" aria-label="Andar em frente"><svg viewBox="0 0 64 64" aria-hidden="true">
-      <path d="M32 1 L63 18 V63 H1 V18 Z" transform="translate(0 6)" fill="#04100d"/><path class="foco" d="M32 1 L63 18 V63 H1 V18 Z" fill="none" stroke="#fde047" stroke-width="7"/>
-      <g class="face"><path d="M32 1 L63 18 V63 H1 V18 Z" fill="url(#latao)" stroke="rgba(4,7,6,.92)" stroke-width="1.4"/><path d="M32 1 L63 18 V63 H1 V18 Z" transform="translate(32 32) scale(.9) translate(-32 -32)" fill="url(#jade)"/><path d="M32 1 L63 18 V63 H1 V18 Z" transform="translate(32 32) scale(.78) translate(-32 -32)" fill="none" stroke="#9a7d45" stroke-width="1"/><path class="carga" d="M32 1 L63 18 V63 H1 V18 Z" fill="url(#carga)"/>
-      <path d="M32 19 L46 45 L32 38 L18 45 Z" fill="currentColor" stroke="rgba(4,16,13,.8)" stroke-width="1.2" stroke-linejoin="round" paint-order="stroke"/></g></svg></button>
-    <button data-a="tras" aria-label="Andar para trás"><svg viewBox="0 0 64 64" aria-hidden="true">
-      <path d="M1 1 H63 V46 L32 63 L1 46 Z" transform="translate(0 6)" fill="#04100d"/><path class="foco" d="M1 1 H63 V46 L32 63 L1 46 Z" fill="none" stroke="#fde047" stroke-width="7"/>
-      <g class="face"><path d="M1 1 H63 V46 L32 63 L1 46 Z" fill="url(#latao)" stroke="rgba(4,7,6,.92)" stroke-width="1.4"/><path d="M1 1 H63 V46 L32 63 L1 46 Z" transform="translate(32 32) scale(.9) translate(-32 -32)" fill="url(#jade)"/><path d="M1 1 H63 V46 L32 63 L1 46 Z" transform="translate(32 32) scale(.78) translate(-32 -32)" fill="none" stroke="#9a7d45" stroke-width="1"/><path class="carga" d="M1 1 H63 V46 L32 63 L1 46 Z" fill="url(#carga)"/>
-      <path d="M32 45 L18 19 L32 26 L46 19 Z" fill="currentColor" stroke="rgba(4,16,13,.8)" stroke-width="1.2" stroke-linejoin="round" paint-order="stroke"/></g></svg></button>
-    <button data-a="esquerda" aria-label="Virar à esquerda"><svg viewBox="0 0 64 64" aria-hidden="true">
-      <path d="M1 32 L18 1 H63 V63 H18 Z" transform="translate(0 6)" fill="#04100d"/><path class="foco" d="M1 32 L18 1 H63 V63 H18 Z" fill="none" stroke="#fde047" stroke-width="7"/>
-      <g class="face"><path d="M1 32 L18 1 H63 V63 H18 Z" fill="url(#latao)" stroke="rgba(4,7,6,.92)" stroke-width="1.4"/><path d="M1 32 L18 1 H63 V63 H18 Z" transform="translate(32 32) scale(.9) translate(-32 -32)" fill="url(#jade)"/><path d="M1 32 L18 1 H63 V63 H18 Z" transform="translate(32 32) scale(.78) translate(-32 -32)" fill="none" stroke="#9a7d45" stroke-width="1"/><path class="carga" d="M1 32 L18 1 H63 V63 H18 Z" fill="url(#carga)"/>
-      <path d="M19 32 L45 18 L38 32 L45 46 Z" fill="currentColor" stroke="rgba(4,16,13,.8)" stroke-width="1.2" stroke-linejoin="round" paint-order="stroke"/></g></svg></button>
-  <button class="lente" data-a="observa" aria-label="Observar"><svg viewBox="0 0 44 44" aria-hidden="true">
-    <circle cx="22" cy="25.5" r="20" fill="#04100d"/><circle class="foco" cx="22" cy="22" r="23" fill="none" stroke="#fde047" stroke-width="2"/>
-    <g class="face"><path d="M22 -2 L29 5 H15 Z M22 46 L29 39 H15 Z" fill="url(#latao)" stroke="rgba(4,7,6,.95)" stroke-linejoin="round"/><circle cx="22" cy="22" r="20" fill="url(#latao)" stroke="rgba(4,7,6,.95)" stroke-width="1.1"/><circle cx="22" cy="22" r="17.9" fill="url(#medalha)" stroke="rgba(4,7,6,.8)" stroke-width=".7"/><circle cx="22" cy="22" r="16.2" fill="none" stroke="#9a7d45" stroke-width=".7"/><circle class="carga" cx="22" cy="22" r="19" fill="url(#carga)"/>
-    <g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="20.2" cy="20.2" r="6.8"/><path d="M25.3 25.3 L31 31"/></g></g></svg></button>
-    <button data-a="direita" aria-label="Virar à direita"><svg viewBox="0 0 64 64" aria-hidden="true">
-      <path d="M1 1 H46 L63 32 L46 63 H1 Z" transform="translate(0 6)" fill="#04100d"/><path class="foco" d="M1 1 H46 L63 32 L46 63 H1 Z" fill="none" stroke="#fde047" stroke-width="7"/>
-      <g class="face"><path d="M1 1 H46 L63 32 L46 63 H1 Z" fill="url(#latao)" stroke="rgba(4,7,6,.92)" stroke-width="1.4"/><path d="M1 1 H46 L63 32 L46 63 H1 Z" transform="translate(32 32) scale(.9) translate(-32 -32)" fill="url(#jade)"/><path d="M1 1 H46 L63 32 L46 63 H1 Z" transform="translate(32 32) scale(.78) translate(-32 -32)" fill="none" stroke="#9a7d45" stroke-width="1"/><path class="carga" d="M1 1 H46 L63 32 L46 63 H1 Z" fill="url(#carga)"/>
-      <path d="M45 32 L19 46 L26 32 L19 18 Z" fill="currentColor" stroke="rgba(4,16,13,.8)" stroke-width="1.2" stroke-linejoin="round" paint-order="stroke"/></g></svg></button>
-</div>
-<div id="negro" role="status"></div>
-<div id="deitar" hidden>
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11.5 18.5 h1"/></svg>
-  <div><b>Roda o telemóvel</b><p>O Duelo Lusitano joga-se na horizontal.</p></div>
-</div>
-<script src="guardar.js"></script>
-<script>Guarda.chega('chegada.html');</script>
-<script src="corredores-pecas.js"></script>
-<script src="muralha-pecas.js"></script>
-<script src="vulto-longe.js"></script>
-<script src="bolor-dados.js"></script>
-<script src="musgo-muralha-dados.js"></script>
-<script src="voz.js"></script>
-<script src="sons-passos.js"></script>
-<script src="ambiente-esgoto.js"></script>
-<script src="ambiente-viela.js"></script>
-<script src="ambiente-grilos.js"></script>
-<script src="ambiente-coro.js"></script>
-<script src="ambiente-praca.js"></script>
-<script src="ambiente-chuva.js"></script>
-<script src="ambiente-taberna.js"></script>
-<script src="chuva-pecas.js"></script>
-<script src="chuva.js"></script>
-<script src="aderecos-pecas.js"></script>
-<script src="bau-chao-dados.js"></script>
-<script src="contorno.js"></script>
-<script src="portao-3d.js"></script>
-<script src="aderecos.js"></script>
-<script src="fonte-dados.js"></script>
-<script src="fonte.js"></script>
-<script src="banco-dados.js"></script>
-<script src="banco.js"></script>
-<script src="praca-dados.js"></script>
-<script src="praca.js"></script>
-<script src="sons.js"></script>
-<script src="musica-duelo.js"></script>
-<script src="evento-dados.js"></script>
-<script src="personagens-dados.js"></script>
-<script src="personagens-travessa-dados.js"></script>
-<script src="sinais-dados.js"></script>
-<script src="riso-dados.js"></script>
-<script src="gemido-dados.js"></script>
-<script src="bau-dados.js"></script>
-<script src="pacote-dados.js"></script>
-<script src="duelo-lusitano/jogo/cenas.js"></script>
-<script src="livro-dados.js"></script>
-<script src="livro-icone-dados.js"></script>
-<script src="livro-sons-dados.js"></script>
-<script src="cartas-livro-dados.js"></script>
-<script src="cartas-livro.js"></script>
-<script src="livro.js"></script>
-<script src="bussola.js"></script>
-<script src="corredores.js"></script>
+<div id="borda"></div>
+<div id="cortina" role="status"><p>A carregar…</p><button hidden>Tentar outra vez</button></div>
 <script>
+(function () {
+  // Quem tinha a versão antiga instalada pode, uma vez, receber esta página no lugar da cidade (o sw.js antigo não conhece cidade.html): em vez de se pôr dentro dela própria, dá-lhe o lugar
+  if (parent !== self) return void fetch('cidade.html').then((r) => r.text()).then((t) => { document.open(); document.write(t); document.close(); });
+
+  const cortina = document.getElementById('cortina'), texto = cortina.querySelector('p'), outra = cortina.querySelector('button'), borda = document.getElementById('borda'), quadro = document.createElement('iframe');
+  let entrou = false, vigia = 0, instala = null; // entrou: a parte que está na moldura já disse que é do jogo; instala: o convite do navegador para instalar
+
+  /** Tapa tudo enquanto se muda de parte. branca: a passagem é no branco (da esfera para o cais, e do Adamastor para o porto). */
+  function sobe(branca) {
+    let ja = false; try { ja = quadro.contentDocument.documentElement.classList.contains('branco'); } catch { /* a moldura está vazia */ }
+    cortina.classList.toggle('branca', !!branca || ja); texto.textContent = 'A carregar…'; outra.hidden = true; cortina.hidden = false;
+  }
+  function desce() { clearInterval(vigia); cortina.hidden = true; quadro.contentWindow.focus(); } // as teclas são de quem está na moldura
+  /** Se a parte já tem o que mostrar: abriu (ou vai abrir) do seu próprio escuro, pede um toque, pede para rodar o telemóvel ou diz que falhou. */
+  function pronta(d) {
+    const ve = (id) => { const e = d.getElementById(id); return e && !e.hidden; }, negro = d.getElementById('negro'), pano = d.getElementById('pano');
+    if (d.readyState === 'loading') return false;
+    if (ve('deitar') || ve('erro')) return true;
+    if (negro) return negro.classList.contains('abre') || !!negro.textContent.trim();
+    if (pano) return pano.style.opacity === '0' || (ve('inicio') && !d.documentElement.classList.contains('branco'));
+    return d.readyState === 'complete';
+  }
+  function bordas() { // o que o telemóvel pede que se deixe livre: dentro de uma moldura há navegadores que não o dizem (ver --borda-* em construir-app.mjs)
+    if (!entrou) return; const s = getComputedStyle(borda), raiz = quadro.contentDocument.documentElement;
+    for (const l of ['top', 'right', 'bottom', 'left']) raiz.style.setProperty('--borda-' + l, s.getPropertyValue('padding-' + l));
+  }
+  function convida(w) { // cenas.js ouve o convite na sua janela, mas o navegador só o entrega a esta
+    if (!instala) return; const e = new w.Event('beforeinstallprompt', { cancelable: true }), o = instala; e.prompt = () => { instala = null; return o.prompt(); }; e.userChoice = o.userChoice; w.dispatchEvent(e);
+  }
+
+  window.Palco = {
+    sobe,
+    /** Chamada por cada parte logo ao começar (a linha que construir-app.mjs lhe põe no cabeçalho). */
+    entra(w) {
+      const d = w.document, raiz = document.documentElement; entrou = true; bordas(); if (cortina.hidden) sobe(); texto.textContent = 'A carregar…'; outra.hidden = true;
+      // o ecrã inteiro é desta página, para não acabar quando se muda de parte
+      if (raiz.requestFullscreen) {
+        d.documentElement.requestFullscreen = (o) => raiz.requestFullscreen(o);
+        Object.defineProperty(d, 'fullscreenElement', { configurable: true, get: () => document.fullscreenElement });
+      }
+      if (w.screen.orientation && screen.orientation?.lock) w.screen.orientation.lock = (o) => screen.orientation.lock(o);
+      w.addEventListener('pagehide', () => { entrou = false; clearInterval(vigia); if (cortina.hidden) sobe(); });
+      w.addEventListener('DOMContentLoaded', () => { if (!cortina.hidden) cortina.classList.toggle('branca', d.documentElement.classList.contains('branco')); });
+      w.addEventListener('load', () => convida(w));
+      clearInterval(vigia); vigia = setInterval(() => { if (pronta(d)) desce(); }, 50);
+    },
+  };
+
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); instala = e; if (entrou) convida(quadro.contentWindow); });
+  addEventListener('appinstalled', () => { instala = null; if (entrou) quadro.contentWindow.dispatchEvent(new Event('appinstalled')); });
+  addEventListener('resize', bordas); new ResizeObserver(bordas).observe(borda, { box: 'border-box' });
+  addEventListener('focus', () => { if (cortina.hidden) quadro.contentWindow.focus(); });
+
+  // A cidade é sempre a primeira: se o jogo ficou guardado noutra parte, é ela que lá leva (corredores.js)
+  const CIDADE = 'cidade.html';
+  quadro.id = 'cena'; quadro.title = 'Duelo Lusitano'; quadro.allow = 'autoplay; fullscreen'; quadro.src = CIDADE + location.hash;
+  quadro.addEventListener('load', () => { if (!entrou) { sobe(); texto.textContent = 'Não foi possível carregar o jogo.'; outra.hidden = false; } }); // sem internet, por exemplo
+  outra.onclick = () => { sobe(); quadro.contentWindow.location.replace(CIDADE); };
+  history.replaceState(null, '', location.pathname.replace(/[^/]*$/, '') + location.search); // a morada é só a da pasta
+  document.body.prepend(quadro);
+
+  // Guarda o jogo no aparelho pouco depois de abrir. Em localhost não, para uma versão nova se ver logo (?offline=1 experimenta-o).
   if ('serviceWorker' in navigator && (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || new URLSearchParams(location.search).has('offline'))) addEventListener('load', () => setTimeout(async () => {
     try { const r = await navigator.serviceWorker.register('sw.js?audio=' + (new Audio().canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'm4a')); r.active?.postMessage('update'); } catch { /* sem internet: joga-se na mesma */ }
   }, 4000));
+})();
 </script>
 </body>
 </html>

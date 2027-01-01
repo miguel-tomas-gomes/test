@@ -1,4 +1,4 @@
-// Com o telemóvel ao alto, tapa-se o ecrã e pede-se para o rodar (utilizador, 30/12/2026). Carregam-no floresta.html, porto.html, castelo.html e biblioteca.html, antes do seu código; a cidade tem o seu, igual, em corredores.js e corredores.css.
+// Com o telemóvel ao alto, tapa-se o ecrã e pede-se para o rodar (utilizador, 30/12/2026). Carregam-no floresta.html, porto.html, castelo.html, biblioteca.html e adamastor.html, antes do seu código; a cidade tem o seu, igual, em corredores.js e corredores.css.
 // Conta o aparelho e não a largura da página: tablets e computadores jogam em qualquer posição.
 (function () {
   const telemovel = () => !/Windows|CrOS/.test(navigator.userAgent) && (navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches) && (Math.min(screen.width, screen.height) < 744 || innerHeight > innerWidth * 1.65);
@@ -14,4 +14,9 @@
   document.head.append(estilo); document.body.append(deitar);
   const confere = () => { const alto = telemovel() && innerHeight > innerWidth; if (alto && deitar.hidden) dispatchEvent(new Event('blur')); deitar.hidden = !alto; }; // blur: larga as setas, como ao mudar de janela
   confere(); addEventListener('resize', confere);
+  // ao primeiro toque: ecrã inteiro e deitado, onde o navegador deixa, como em corredores.js (ao mudar de página o navegador sai dele)
+  if (telemovel()) addEventListener('pointerup', () => {
+    const el = document.documentElement; if (document.fullscreenElement || !el.requestFullscreen) return;
+    el.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation.lock('landscape')).catch(() => {});
+  }, { once: true });
 })();

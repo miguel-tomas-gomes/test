@@ -1,14 +1,10 @@
 <!doctype html>
-<html lang="pt" data-cidade="./">
+<html lang="pt" data-cidade="cidade.html">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Duelo Lusitano</title>
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icone-180.png">
-<link rel="apple-touch-icon" href="icone-180.png">
-<meta name="apple-mobile-web-app-title" content="Duelo Lusitano">
-<meta name="theme-color" content="#000000">
+<script>if (parent === self) location.replace('./'); else parent.Palco.entra(self);</script>
 <style>
   @font-face { font-family: 'Cinzel'; font-weight: 400 900; font-display: swap; src: url('cinzel.woff2') format('woff2'); }
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
@@ -37,11 +33,7 @@
 <script src="portao-3d.js"></script>
 <script src="contorno.js"></script>
 <script src="chegada.js"></script>
+<script src="comandos.js"></script>
 <script src="porto.js"></script>
-<script>
-  if ('serviceWorker' in navigator && (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || new URLSearchParams(location.search).has('offline'))) addEventListener('load', () => setTimeout(async () => {
-    try { const r = await navigator.serviceWorker.register('sw.js?audio=' + (new Audio().canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'm4a')); r.active?.postMessage('update'); } catch { /* sem internet: joga-se na mesma */ }
-  }, 4000));
-</script>
 </body>
 </html>
